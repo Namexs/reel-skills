@@ -1,0 +1,439 @@
+<!--@TITLE Kenapa Indonesia sering gempa? · contoh gaya Jurnalisme Visual-->
+<!--@RASIO 9:16-->
+<!--@HEAD-->
+<!-- Gaya JURNALISME VISUAL · font: Big Shoulders Display (judul, angka raksasa, subtitle) + JetBrains Mono (tag, anotasi, sumber) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<!-- garis pantai dunia (Natural Earth, domain publik). Ikut disalin `mf.py baru`. -->
+<script src="daratan-50m.js" onerror="window.DARATAN=null"></script>
+<style>
+#stage{background:#0A1114;color:#F2F4F0}
+#cv{position:absolute;left:0;top:0}
+#vig{position:absolute;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(ellipse 95% 70% at 50% 52%,rgba(0,0,0,0) 55%,rgba(2,6,8,.62) 100%)}
+#scrimA{position:absolute;left:0;right:0;top:0;height:720px;pointer-events:none;z-index:6;
+  background:linear-gradient(180deg,rgba(8,14,17,.92) 0%,rgba(8,14,17,.78) 42%,rgba(8,14,17,0) 100%)}
+#scrimB{position:absolute;left:0;right:0;bottom:0;height:640px;pointer-events:none;z-index:6;
+  background:linear-gradient(0deg,rgba(8,14,17,.88) 0%,rgba(8,14,17,.55) 45%,rgba(8,14,17,0) 100%)}
+.blok{position:absolute;left:70px;top:206px;width:860px;z-index:20;visibility:hidden}
+.kick{font:500 30px/1 'JetBrains Mono',monospace;letter-spacing:.08em;color:#3FD0C9;text-transform:uppercase;display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.kick::before{content:'';width:18px;height:18px;background:#3FD0C9;flex:none}
+.kick.m{color:#FF5A3C}.kick.m::before{background:#FF5A3C}
+.jdl{font:900 118px/.9 'Big Shoulders Display',sans-serif;text-transform:uppercase;letter-spacing:.005em;
+  text-shadow:0 4px 0 rgba(0,0,0,.35),0 10px 40px rgba(0,0,0,.6)}
+.jdl .c{color:#3FD0C9}.jdl .m{color:#FF5A3C}
+.ang{display:flex;align-items:flex-end;gap:22px;line-height:.8}
+.ang .n{font:900 330px/.8 'Big Shoulders Display',sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+  text-shadow:0 6px 0 rgba(0,0,0,.35),0 14px 50px rgba(0,0,0,.6)}
+.ang .u{font:800 70px/1 'Big Shoulders Display',sans-serif;text-transform:uppercase;padding-bottom:18px}
+.ket{font:500 30px/1.35 'JetBrains Mono',monospace;color:#AFC1C4;margin-top:26px;letter-spacing:.02em}
+#ukur{position:absolute;left:70px;top:0;width:860px;height:2px;z-index:21}
+#gauge{margin-top:34px;width:760px}
+#gauge .bar{position:relative;height:34px;border:2px solid #3B5157}
+#gauge .isi{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(90deg,#FF5A3C 0 14px,rgba(255,90,60,.55) 14px 18px)}
+#gauge .lbl{display:flex;justify-content:space-between;font:500 26px/1 'JetBrains Mono',monospace;color:#7F9599;margin-top:12px}
+#hud{position:absolute;left:70px;top:128px;z-index:20;font:500 22px/1 'JetBrains Mono',monospace;color:rgba(242,244,240,.42);letter-spacing:.06em;white-space:nowrap}
+#sumber{position:absolute;left:70px;top:1572px;width:820px;z-index:20;font:400 24px/1.35 'JetBrains Mono',monospace;color:rgba(242,244,240,.55)}
+#sumber b{font-weight:700;color:rgba(63,208,201,.8)}
+.muatFont{position:absolute;left:-9999px;top:0}
+#galat{position:absolute;left:70px;right:70px;top:820px;z-index:30;font:700 44px/1.3 'JetBrains Mono',monospace;color:#FF5A3C;display:none}
+</style>
+<!--@BODY-->
+<div id="vig"></div><div id="scrimA"></div><div id="scrimB"></div>
+<div id="hud">LAT 00.0° · LON 000.0° · TINGGI 0 KM</div>
+<!-- [TEKS] blok kepala per adegan: ganti isi untuk topik baru (id dipakai di build) -->
+<div class="blok" id="bJudul"><div class="kick">Tektonik · Indonesia</div>
+  <div class="jdl" style="font-size:124px">Kenapa Indonesia<br><span style="font-size:178px">sering <span class="m">gempa?</span></span></div></div>
+<div class="blok" id="bLempeng"><div class="kick">Di bawah kaki kita</div>
+  <div class="jdl"><span class="c">3</span> lempeng<br>bertemu</div></div>
+<div class="blok" id="bLaju"><div class="kick">Laju Lempeng Indo-Australia ke utara</div>
+  <div class="ang"><span class="n c" id="nLaju" style="color:#3FD0C9">0</span><span class="u">mm<br>per tahun</span></div>
+  <div class="ket">≈ 6,7 cm · diukur dengan GPS</div></div>
+<div class="blok" id="bTekan"><div class="kick m">Penampang skematik · 110° BT</div>
+  <div class="jdl" style="font-size:132px">Tekanan<br><span class="m">menumpuk</span></div>
+  <div id="gauge"><div class="bar"><div class="isi" id="gIsi"></div></div><div class="lbl"><span>TEKANAN DI BIDANG KONTAK</span><span id="gPct">0%</span></div></div></div>
+<div class="blok" id="bGunung"><div class="kick m">Gunung api aktif di Indonesia</div>
+  <div class="ang"><span class="n" id="nGunung" style="color:#FF5A3C">0</span><span class="u">gunung<br>api aktif</span></div>
+  <div class="ket">titik di peta = sebagian contohnya</div></div>
+<div class="blok" id="bCincin"><div class="kick m">Jalur gempa &amp; gunung api</div>
+  <div class="jdl" style="font-size:200px"><span class="m">Cincin</span> api</div>
+  <div class="ket" style="margin-top:14px">Indonesia tepat di tengahnya</div></div>
+<div id="sumber"></div>
+<div id="galat">daratan-50m.js belum ada di folder proyek. Salin dari assets/gaya/jurnalisme-visual/.</div>
+<div class="muatFont" style="font:900 20px 'Big Shoulders Display'">a</div><div class="muatFont" style="font:800 20px 'Big Shoulders Display'">a</div>
+<div class="muatFont" style="font:700 20px 'Big Shoulders Display'">a</div><div class="muatFont" style="font:500 20px 'JetBrains Mono'">a</div>
+<div class="muatFont" style="font:700 20px 'JetBrains Mono'">a</div><div class="muatFont" style="font:400 20px 'JetBrains Mono'">a</div>
+<!--@SCRIPT-->
+/* =====================================================================================
+   GAYA: JURNALISME VISUAL  ·  contoh 9:16 ±32 dtk  ·  topik: "Kenapa Indonesia sering gempa?"
+   Satu <canvas> 2D + proyeksi 3D buatan sendiri (tanpa three.js): peta garis, bidang lempeng transparan
+   yang naik, penampang yang "diiris", angka raksasa yang menghitung, anotasi bergaris penunjuk, sumber di pojok.
+   PETA BAGIAN (cari "== n."):
+     1. PALET ............... warna dasar, aksen cyan, peringatan merah-oranye           <- varian di resep
+     2. TOPIK ............... kotak peta, batas & poligon lempeng, gempa, gunung api,
+                              profil penampang, nama pulau, SUMBER per adegan             <- GANTI untuk topik baru
+     3. WAKTU ............... semua detik penting (diturunkan dari waktu kata VO)          <- GANTI
+     4. KAMERA .............. kunci [t, lon, lat, y, jarak, arah°, miring°, fov°, posisiLayarY] + Catmull-Rom  <- GANTI
+     5. PROYEKSI ............ keKam / proyek / klip bidang dekat & bidang IRIS (CUT)
+     6. DATA PETA ........... baca daratan-50m.js, potong ke kotak, ubah ke koordinat dunia
+     7. LAPISAN DUNIA ....... latar, grid lintang-bujur, daratan, lempeng, gempa, penampang, gunung, cincin
+     8. ANOTASI & UKUR ...... anotasi() bergaris penunjuk, penggaris skala km, HUD koordinat
+     9. TEKS & ANGKA ........ blok kepala (DOM, wIn/wOut), penghitung angka, pengukur tekanan, sumber
+    10. SCENE ............... kata contoh, subtitle, audio, build(tl), frame(t)
+   Untuk topik baru: ganti 2, 3, 4, isi blok di @BODY, dan kata/audio di 10. Bagian 5-8 biasanya tetap.
+   Aturan mesin: semua dari t; acak hanya rng(benih); tanpa Date/rAF/setTimeout/Math.random.
+   ===================================================================================== */
+
+/* == 1. PALET ======================================================================== */
+const P={dasar:'#0A1114',dasar2:'#0D1518',laut:'#0B1417',darat:'#16262A',pantai:'#57797E',grid:'63,208,201',
+  cyan:'#3FD0C9',cyanRGB:'63,208,201',merah:'#FF5A3C',merahRGB:'255,90,60',tinta:'#F2F4F0',redup:'#7F9599',
+  kerak:'#1A2B2F',kerak2:'#22363B',mantel:['#0E1A1D','#130F10'],
+  fJudul:"'Big Shoulders Display',sans-serif",fMono:"'JetBrains Mono',monospace"};
+
+/* == 2. TOPIK ======================================================================== */
+const PUSAT={lon:117,lat:-2};                       // titik nol dunia (derajat). x = bujur, z = -lintang
+const KOTAK=[70,-36,172,36];                        // daratan dipotong ke kotak ini [lon0,lat0,lon1,lat1]
+// batas lempeng (skematik, disederhanakan): T = Sunda-Jawa-Banda, PU = sisi Pasifik utara, PS = utara Papua
+const B_T=[[95.5,22],[93.5,16],[92.6,13],[93.2,8],[94.5,4],[96,1.5],[98,-1.5],[100.5,-4.5],[103,-6.8],[106,-8.6],[110,-9.9],
+  [114,-10.6],[118,-11.1],[122,-11],[125,-10.3],[127.5,-9.2],[130,-8],[131.8,-6.2],[132.2,-4.6],[131.2,-3.2],[131,.4]];
+const B_PU=[[129,30],[127.8,20],[127.5,13],[127,8],[127.2,4],[128.5,1.5],[131,.4]];
+const B_PS=[[131,.4],[135,-.8],[139,-1.6],[143,-3],[148,-5],[155,-6],[165,-10]];
+const rev=a=>a.slice().reverse();
+const LEMPENG=[  // urutan naik; jangkar label = [lon,lat]; pola: 'isi' | 'garis' (bergerak ke utara) | 'titik'
+  {id:'eurasia',nama:'EURASIA',ket:'lempeng benua',jangkar:[108.5,4.5],pola:'isi',
+   poli:[[70,36],[129,36],...B_PU.slice(0,-1),...rev(B_T),[70,22]]},
+  {id:'indo',nama:'INDO-AUSTRALIA',ket:'bergerak ke utara',jangkar:[111,-13.2],pola:'garis',
+   poli:[[70,22],...B_T.slice(0,-1),...B_PS,[172,-36],[70,-36]]},
+  {id:'pasifik',nama:'PASIFIK',ket:'lempeng samudra',jangkar:[132,4.5],pola:'titik',
+   poli:[[129,36],[172,36],...rev(B_PS),...rev(B_PU).slice(1)]}];
+// nama pulau (tag mono kecil)
+const PULAU=[['SUMATRA',101.6,-.6],['JAWA',110.3,-7.25],['KALIMANTAN',114.2,.6],['SULAWESI',120.6,-2.2],['PAPUA',138.5,-4.6]];
+// gunung api aktif (sebagian, lon/lat; urut barat -> timur lalu utara). Dicek di darat dengan data 1:50 jt, kecuali Krakatau (pulau kecil).
+const GUNUNG=[[95.65,5.45],[98.39,3.17],[99.54,.69],[100.47,-.38],[100.68,-.98],[101.26,-1.7],[102.62,-3.52],[103.13,-4.03],[105.42,-6.1],
+  [106.73,-6.72],[106.98,-6.78],[107.6,-6.77],[107.73,-7.32],[108.06,-7.25],[108.4,-6.89],[109.21,-7.24],[109.92,-7.2],[110.44,-7.54],
+  [111.19,-7.63],[112.31,-7.93],[112.58,-7.73],[112.95,-7.94],[112.92,-8.11],[114.04,-8.13],[114.24,-8.06],[115.38,-8.24],[115.51,-8.34],
+  [116.47,-8.42],[118,-8.25],[119.07,-8.2],[120.95,-8.88],[121.82,-8.77],[122.78,-8.54],[123.5,-8.27],[124.13,-8.51],
+  [124.73,1.11],[124.79,1.36],[125.4,2.78],[127.33,.8],[127.53,1.38],[127.63,1.49],[127.88,1.69]];
+// jalur "cincin api" (garis besar) — mengikuti busur gunung api lalu keluar layar ke utara
+const CINCIN=[[94.6,7.5],[95.65,5.45],[98.4,3.1],[100.5,-.4],[101.3,-1.7],[103.1,-4],[105.4,-6.1],[107.6,-6.9],[110.4,-7.5],[112.9,-8],
+  [115.5,-8.3],[118,-8.25],[121.8,-8.75],[124.1,-8.5],[127,-7.6],[129.8,-6.3],[130.6,-4.6],[129.4,-3.6],[127.6,-1.2],[127.8,1.7],
+  [126.6,5.5],[126.2,9],[124.8,13],[122.5,18],[121.5,24]];
+// penampang subduksi (irisan tegak di bujur PEN.lon). Satuan dunia = derajat; kedalaman dilebihkan PEN.vex
+const PEN={lon:110,latS:-17.5,latN:-1.2,dasar:-9.4,palung:-10.2,vex:3.0,tebal:.95,
+  permukaan:[[-17.5,-.38],[-10.6,-.5],[-10.2,-.62],[-9.6,-.36],[-8.8,-.18],[-8.2,-.06],[-7.95,.04],[-7.75,.22],[-7.6,.34],[-7.4,1.0],
+    [-7.2,.34],[-6.95,.16],[-6.75,.02],[-6.5,-.1],[-1.2,-.12]],
+  dasarEurasia:-1.9, fokus:-9.3, gunung:-7.4};
+const slabAtas=lat=>{const s=lat-PEN.palung;return s<0?-.62+.045*(-s):-.62-.3*s-.36*s*s;};   // permukaan atas lempeng yang menyusup
+const kmKeY=km=>-km/111*PEN.vex;
+// SUMBER per adegan (pojok kiri bawah). Fakta di layar = fakta di naskah.md
+const SUMBER=[
+  [0,'<b>PETA</b> Natural Earth 1:50 jt · titik gempa = ilustrasi sebaran'],
+  [2.5,'<b>SUMBER</b> BMKG · batas lempeng disederhanakan'],
+  [10.5,'<b>SUMBER</b> GPS: Tregoning dkk. (1994), 67±7 mm/th · USGS'],
+  [18.2,'<b>PENAMPANG</b> skematik · skala tegak dilebihkan ±3×'],
+  [24.6,'<b>SUMBER</b> Badan Geologi KESDM: 127 gunung api aktif'],
+  [28.4,'<b>SUMBER</b> Badan Geologi KESDM · BMKG · USGS · Natural Earth']];
+
+/* == 3. WAKTU (detik layar; VO mulai 0,3) ========================================== */
+const WAKTU={judulMasuk:0,judulKeluar:2.3,
+  lempeng:2.55,eurasia:7.2,indo:8.15,pasifik:9.5,lempengKeluar:10.25,
+  laju:10.55,hitung:14.3,hitungAkhir:16.3,lajuKeluar:17.9,
+  irisA:16.7,irisB:18.7,tekanan:19.3,lepas:21.5,tekanKeluar:23.35,
+  kembaliA:23.3,kembaliB:25.2,gunung:24.7,hitung127:25.7,hitung127Akhir:27.6,gunungKeluar:28.25,
+  cincin:28.35,dur:32.6};
+
+/* == 4. KAMERA ======================================================================= */
+// [t, lon, lat, y, jarak, arah° (0 = dari selatan menghadap utara, 90 = dari barat menghadap timur), miring° (ke bawah), fov°, posisi Y target di layar (0..1)]
+const KAM=[
+  [0,    115.5,-3.4, 0, 112,-30, 50, 30,.56],
+  [2.6,  116.5,-2.6, 0,  90,-18, 55, 30,.57],
+  [6.2,  119.0,-2.0, 0,  86, -8, 58, 30,.57],
+  [10.2, 117.5,-3.2, 0,  80,  0, 57, 30,.57],
+  [13.2, 112.0,-8.0, 0,  50,  4, 50, 30,.52],
+  [16.2, 110.6,-8.6, 0,  40, 30, 36, 30,.55],
+  [18.6, 110,  -8.4,-3.0,50, 82, 12, 30,.56],
+  [21.0, 110,  -8.5,-3.1,46, 89, 10, 30,.56],
+  [23.3, 110,  -8.5,-3.0,44, 92, 11, 30,.56],
+  [25.2, 114.5,-4.2, 0,  60, 12, 50, 30,.6],
+  [28.2, 116.0,-3.0, 0,  70, -6, 54, 30,.59],
+  [32.6, 117.5,-1.8, 0,  74,-16, 58, 30,.58]];
+function kurva(K,t){ // Catmull-Rom berwaktu, melewati semua kunci tanpa berhenti
+  if(t<=K[0][0])return K[0].slice(1);if(t>=K[K.length-1][0])return K[K.length-1].slice(1);
+  let i=0;while(t>K[i+1][0])i++;const p0=K[Math.max(0,i-1)],p1=K[i],p2=K[i+1],p3=K[Math.min(K.length-1,i+2)];
+  const u=(t-p1[0])/(p2[0]-p1[0]),u2=u*u,u3=u2*u;
+  return p1.slice(1).map((_,j)=>{const a=p0[j+1],b=p1[j+1],c=p2[j+1],d=p3[j+1];
+    return .5*((2*b)+(-a+c)*u+(2*a-5*b+4*c-d)*u2+(-a+3*b-3*c+d)*u3);});}
+
+/* == 5. PROYEKSI ===================================================================== */
+const X=lon=>lon-PUSAT.lon,Z=lat=>-(lat-PUSAT.lat),R=Math.PI/180;
+const CAM={pos:[0,0,0],r:[1,0,0],u:[0,1,0],f:[0,0,-1],foc:1000,cx:W/2,cy:H/2,near:.05,miring:50};
+let CUT=-1e9;                                       // bidang IRIS: x < CUT dibuang (penampang)
+function pasangKamera(t){
+  const k=kurva(KAM,t);let [lon,lat,y,jr,ar,mr,fov,oy]=k;
+  // goyang halus + guncangan gempa (meluruh)
+  const g=Math.max(0,1-seg(t,WAKTU.lepas,WAKTU.lepas+1.6))*(t>=WAKTU.lepas?1:0);
+  ar+=nz(t*.6,3)*.5+nz(t*9,7)*1.1*g;mr+=nz(t*.5,5)*.35+nz(t*11,9)*.8*g;
+  const a=ar*R,m=mr*R,f=[Math.sin(a)*Math.cos(m),-Math.sin(m),-Math.cos(a)*Math.cos(m)];
+  const T=[X(lon),y,Z(lat)];CAM.pos=[T[0]-f[0]*jr,T[1]-f[1]*jr,T[2]-f[2]*jr];
+  let r=[-f[2],0,f[0]];const rl=Math.hypot(r[0],r[2]);r=[r[0]/rl,0,r[2]/rl];
+  CAM.f=f;CAM.r=r;CAM.u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+  CAM.foc=(H/2)/Math.tan(fov*R/2);CAM.cx=W/2;CAM.cy=H*oy;CAM.near=jr*.02;CAM.miring=mr;CAM.jarak=jr;CAM.lon=lon;CAM.lat=lat;}
+function keKam(p){const dx=p[0]-CAM.pos[0],dy=p[1]-CAM.pos[1],dz=p[2]-CAM.pos[2],r=CAM.r,u=CAM.u,f=CAM.f;
+  return[dx*r[0]+dy*r[1]+dz*r[2],dx*u[0]+dy*u[1]+dz*u[2],dx*f[0]+dy*f[1]+dz*f[2]];}
+const proyek=c=>[CAM.cx+c[0]/c[2]*CAM.foc,CAM.cy-c[1]/c[2]*CAM.foc];
+function layarDi(p){const c=keKam(p);return c[2]<CAM.near?null:proyek(c);}
+const lerp3=(a,b,k)=>a.map((v,j)=>v+(b[j]-v)*k);
+function potong(pts,d){const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],da=d(a),db=d(b);
+  if(da>=0)out.push(a);if((da>=0)!==(db>=0))out.push(lerp3(a,b,da/(da-db)));}return out;}
+// path poligon dunia (sudah dipotong IRIS + bidang dekat). return false bila tak terlihat
+function jalurPoli(c,pts,iris=true){let p=pts;if(iris&&CUT>-1e8){p=potong(p,q=>q[0]-CUT);if(p.length<3)return false;}
+  let cc=p.map(keKam);if(cc.some(q=>q[2]<CAM.near)){cc=potong(cc,q=>q[2]-CAM.near);if(cc.length<3)return false;}
+  c.beginPath();for(let i=0;i<cc.length;i++){const s=proyek(cc[i]);i?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);}c.closePath();return true;}
+// path garis terbuka (dipotong per ruas)
+function jalurGaris(c,pts,iris=true){c.beginPath();let pena=false;
+  for(let i=0;i<pts.length-1;i++){let a=pts[i],b=pts[i+1],putus=false;
+    if(iris&&CUT>-1e8){const da=a[0]-CUT,db=b[0]-CUT;if(da<0&&db<0){pena=false;continue;}
+      if(da<0){a=lerp3(a,b,da/(da-db));pena=false;}else if(db<0){b=lerp3(a,b,da/(da-db));putus=true;}}
+    let ca=keKam(a),cb=keKam(b);const na=ca[2]-CAM.near,nb=cb[2]-CAM.near;if(na<0&&nb<0){pena=false;continue;}
+    if(na<0){ca=lerp3(ca,cb,na/(na-nb));pena=false;}else if(nb<0){cb=lerp3(ca,cb,na/(na-nb));putus=true;}
+    const sa=proyek(ca),sb=proyek(cb);if(!pena){c.moveTo(sa[0],sa[1]);pena=true;}c.lineTo(sb[0],sb[1]);if(putus)pena=false;}}
+const D=(lon,lat,y=0)=>[X(lon),y,Z(lat)];
+// sebagian garis: ambil panjang k (0..1) dari polyline (untuk "menggambar" garis)
+function sebagian(pts,k){if(k>=1)return pts;if(k<=0)return pts.slice(0,1);let L=0;const d=[];
+  for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1],pts[i][2]-pts[i-1][2]);d.push(l);L+=l;}
+  let sisa=L*k;const out=[pts[0]];for(let i=1;i<pts.length;i++){if(sisa>=d[i-1]){out.push(pts[i]);sisa-=d[i-1];}else{out.push(lerp3(pts[i-1],pts[i],sisa/d[i-1]));break;}}return out;}
+
+/* == 6. DATA PETA ==================================================================== */
+const PETA={darat:[],siap:false};
+function siapkanPeta(){const Dt=window.DARATAN;if(!Dt)return false;const s=Dt.skala;
+  Dt.cincin.forEach(str=>{const a=str.split(',');let x=0,y=0,p=[],x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(let i=0;i<a.length;i+=2){x+=+a[i];y+=+a[i+1];const lo=x/s,la=y/s;p.push([lo,la]);x0=Math.min(x0,lo);x1=Math.max(x1,lo);y0=Math.min(y0,la);y1=Math.max(y1,la);}
+    if(x1<KOTAK[0]||x0>KOTAK[2]||y1<KOTAK[1]||y0>KOTAK[3])return;
+    [q=>q[0]-KOTAK[0],q=>KOTAK[2]-q[0],q=>q[1]-KOTAK[1],q=>KOTAK[3]-q[1]].forEach(fn=>{if(p.length>2)p=potong(p,fn);});
+    if(p.length>2)PETA.darat.push(p.map(([lo,la])=>D(lo,la)));});
+  LEMPENG.forEach(L=>{L.w=L.poli.map(([lo,la])=>D(lo,la));});
+  PETA.siap=true;return true;}
+
+/* == 7. LAPISAN DUNIA ================================================================ */
+const cv=kanvas(W,H);cv.id='cv';$('#stage').prepend(cv);const C=cv.getContext('2d');
+const rgba=(rgb,a)=>`rgba(${rgb},${clamp(a,0,1).toFixed(3)})`;
+// latar dipanggang sekali: gradasi + bintik data samar
+const LATAR=kanvas(W,H);(()=>{const c=LATAR.getContext('2d'),g=c.createRadialGradient(W*.5,H*.5,80,W*.5,H*.52,H*.75);
+  g.addColorStop(0,'#13232A');g.addColorStop(.55,P.dasar2);g.addColorStop(1,'#05090B');c.fillStyle=g;c.fillRect(0,0,W,H);
+  const r=rng(11);for(let i=0;i<900;i++){c.fillStyle=`rgba(120,170,175,${(r()*.05).toFixed(3)})`;c.fillRect(r()*W,r()*H,1.5,1.5);}})();
+function gambarGrid(t,a){if(a<=0)return;C.lineWidth=1.4;
+  for(let lo=72;lo<=170;lo+=2){const mayor=lo%10===0;C.strokeStyle=rgba(P.grid,(mayor?.16:.06)*a);jalurGaris(C,[D(lo,-34),D(lo,34)]);C.stroke();}
+  for(let la=-34;la<=34;la+=2){const mayor=la%10===0;C.strokeStyle=rgba(P.grid,(la===0?.3:mayor?.16:.06)*a);jalurGaris(C,[D(72,la),D(170,la)]);C.stroke();}
+  // label khatulistiwa
+  const s=layarDi(D(97,0));if(s){C.font=`500 24px ${P.fMono}`;C.fillStyle=rgba(P.grid,.55*a);C.textAlign='left';C.fillText('0° KHATULISTIWA',s[0]+8,s[1]-10);}}
+function gambarDarat(t){C.lineJoin='round';
+  for(const p of PETA.darat){if(!jalurPoli(C,p))continue;C.fillStyle=P.darat;C.fill();}
+  C.lineWidth=1.8;C.strokeStyle=P.pantai;for(const p of PETA.darat){if(jalurPoli(C,p))C.stroke();}}
+// lempeng: bidang transparan yang NAIK dari bawah (tanda tangan gerak), tepi + tirai garis data
+function gambarLempeng(t,kNaik,aUmum,geserIndo){
+  const pusat=layarDi(D(CAM.lon,CAM.lat))||[W/2,H/2];
+  LEMPENG.forEach((L,i)=>{const k=kNaik[i];if(k<=0||aUmum<=0)return;const y=-7*(1-E.out(k)),a=Math.min(1,k*1.6)*aUmum,kilat=1+.9*Math.sin(Math.PI*clamp(k*1.25-.25));
+    const pts=L.w.map(p=>[p[0],y,p[2]]);if(!jalurPoli(C,pts))return;
+    const g=C.createRadialGradient(pusat[0],pusat[1],60,pusat[0],pusat[1],H*.75);
+    const kuat=L.pola==='isi'?.24:L.pola==='garis'?.12:.14,warna=L.id==='indo'?'242,244,240':P.cyanRGB;
+    g.addColorStop(0,rgba(warna,kuat*a*kilat));g.addColorStop(1,rgba(warna,0));C.fillStyle=g;C.fill();
+    C.save();C.clip();
+    if(L.pola==='garis'){ // garis lintang yang mengalir ke utara = lempeng bergerak
+      C.lineWidth=2;for(let j=0;j<40;j++){const la=-36+((j*1.25+geserIndo)%50);C.strokeStyle=rgba('242,244,240',.22*a);jalurGaris(C,[[X(70),y,Z(la)],[X(172),y,Z(la)]]);C.stroke();}}
+    if(L.pola==='titik'){C.fillStyle=rgba(P.cyanRGB,.6*a);for(let lo=126;lo<=170;lo+=1.6)for(let la=-12;la<=34;la+=1.6){const s=layarDi([X(lo),y,Z(la)]);if(s)C.fillRect(s[0]-1.5,s[1]-1.5,3,3);}}
+    C.restore();
+    // tepi bidang + tirai garis data selama naik (hanya simpul batas, bukan tepi kotak)
+    if(k<1.3){const ak=a*(1-seg(k,1,1.3));const tepi=pts.filter(p=>Math.abs(p[0]-X(70))>.5&&Math.abs(p[0]-X(172))>.5&&Math.abs(Math.abs(p[2]+PUSAT.lat)-36)>.5);
+      C.strokeStyle=rgba(P.cyanRGB,.95*ak);C.lineWidth=4.5;jalurGaris(C,tepi);C.stroke();
+      C.lineWidth=1.5;for(let j=0;j<tepi.length;j++){const p=tepi[j];C.strokeStyle=rgba(P.cyanRGB,.55*ak);jalurGaris(C,[p,[p[0],-7,p[2]]]);C.stroke();}}
+    });}
+// batas lempeng: garis merah-oranye + gigi subduksi (segitiga menghadap lempeng atas) + tirai tegak
+function gambarBatas(t,k,a,yB=0){if(a<=0)return;
+  const garis=[B_T,B_PU,B_PS].map(b=>sebagian(b.map(([lo,la])=>D(lo,la,yB)),k));
+  garis.forEach(g=>{C.lineCap='round';C.lineJoin='round';C.strokeStyle=rgba(P.merahRGB,.22*a);C.lineWidth=14;jalurGaris(C,g);C.stroke();
+    C.strokeStyle=rgba(P.merahRGB,.95*a);C.lineWidth=3.5;jalurGaris(C,g);C.stroke();});
+  // gigi di sepanjang B_T (sisi kiri arah garis = lempeng yang di atas)
+  const b=garis[0];C.fillStyle=rgba(P.merahRGB,.9*a);
+  for(let i=0;i<b.length-1;i++){const A=b[i],B=b[i+1],L=Math.hypot(B[0]-A[0],B[2]-A[2]);const n=Math.floor(L/1.15);
+    for(let j=0;j<n;j++){const u=(j+.5)/n,m=lerp3(A,B,u),dx=(B[0]-A[0])/L,dz=(B[2]-A[2])/L,nx=dz,nz2=-dx,s=.32;
+      const tri=[[m[0]-dx*s,yB,m[2]-dz*s],[m[0]+dx*s,yB,m[2]+dz*s],[m[0]+nx*s*1.3,yB,m[2]+nz2*s*1.3]];if(jalurPoli(C,tri))C.fill();}}}
+// gempa: cincin berdenyut di sekitar batas (ILUSTRASI sebaran, bukan katalog)
+const GEMPA=(()=>{const r=rng(42),out=[];const ambil=(b,n,lebar,sisi)=>{for(let i=0;i<n;i++){const s=r()*(b.length-1.001),j=Math.floor(s),u=s-j;
+    const A=b[j],B=b[j+1],lo=lerp(A[0],B[0],u),la=lerp(A[1],B[1],u),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy),o=(sisi?r():r()*2-1)*lebar;
+    out.push({lon:lo-dy/l*o,lat:la+dx/l*o,per:1.6+r()*2.2,fase:r(),bes:.7+r()*1.1});}};
+  ambil(B_T.slice(2),70,2.6,true);ambil(B_PU.slice(2),16,1.6,false);ambil(B_PS.slice(0,4),14,1.4,false);return out;})();
+function gambarGempa(t,a){if(a<=0)return;const seg8=Array.from({length:18},(_,i)=>i/18*Math.PI*2);
+  GEMPA.forEach(g=>{const ph=((t/g.per+g.fase)%1),r=(.12+ph*1.5)*g.bes,al=(1-ph)*(1-ph)*a;const x=X(g.lon),z=Z(g.lat);
+    if(al>.01){C.strokeStyle=rgba(P.merahRGB,.95*al);C.lineWidth=3;jalurPoli(C,seg8.map(q=>[x+Math.cos(q)*r,0,z+Math.sin(q)*r]));C.stroke();}
+    const s=layarDi([x,0,z]);if(s&&(CUT<-1e8||x>=CUT)){C.fillStyle=rgba(P.merahRGB,.75*a);C.fillRect(s[0]-3,s[1]-3,6,6);}});}
+function gambarPulau(t,a){if(a<=0)return;C.font=`500 28px ${P.fMono}`;C.textAlign='center';
+  PULAU.forEach(([n,lo,la])=>{if(CUT>-1e8&&X(lo)<CUT)return;const s=layarDi(D(lo,la,.05));if(!s)return;
+    C.fillStyle=`rgba(242,244,240,${(.55*a).toFixed(3)})`;C.fillText(n,s[0],s[1]);});}
+// panah gerak lempeng Indo-Australia (dengan penggaris tik)
+function gambarPanah(t,k,a){if(a<=0||k<=0)return;const lo=110.5,la0=-15.8,la1=lerp(la0,-10.9,E.io(k));
+  const g=[D(lo,la0,.02),D(lo,la1,.02)];C.lineCap='butt';C.strokeStyle=rgba(P.cyanRGB,.25*a);C.lineWidth=26;jalurGaris(C,g);C.stroke();
+  C.strokeStyle=rgba(P.cyanRGB,a);C.lineWidth=7;jalurGaris(C,g);C.stroke();
+  for(let la=la0;la<=la1;la+=.5){const big=Math.abs((la-la0)%2)<.01;C.lineWidth=2;jalurGaris(C,[D(lo-(big?.55:.3),la,.02),D(lo-.12,la,.02)]);C.stroke();}
+  const ujung=[D(lo-.75,la1-.0,.02),D(lo,la1-1.2,.02),D(lo+.75,la1,.02)];if(jalurPoli(C,ujung)){C.fillStyle=rgba(P.cyanRGB,a);C.fill();}
+  // chevron berjalan di sepanjang panah
+  for(let j=0;j<3;j++){const u=((t*.6+j/3)%1),la=lerp(la0,la1-1.3,u);const ch=[D(lo-.45,la-.0,.03),D(lo,la-.45,.03),D(lo+.45,la,.03)];
+    C.strokeStyle=rgba('242,244,240',a*Math.sin(u*Math.PI)*.9);C.lineWidth=3;jalurGaris(C,ch);C.stroke();}}
+// -------- penampang (irisan tegak di x = CUT) --------
+function deformasi(t){ // tekanan menumpuk (lempeng atas terseret turun) lalu lepas (memantul, sedikit lewat)
+  const kb=E.io(seg(t,WAKTU.tekanan,WAKTU.lepas)),kr=t<WAKTU.lepas?0:E.pegas(seg(t,WAKTU.lepas,WAKTU.lepas+1.3));return kb*(1-kr);}
+const DEF=(lat,A)=>-.5*A*Math.exp(-Math.pow((lat+9.75)/.9,2))+.16*A*Math.exp(-Math.pow((lat+7.6)/.7,2));
+const prof=(lat)=>{const p=PEN.permukaan;for(let i=0;i<p.length-1;i++)if(lat>=p[i][0]&&lat<=p[i+1][0])return lerp(p[i][1],p[i+1][1],(lat-p[i][0])/(p[i+1][0]-p[i][0]));return p[p.length-1][1];};
+function slabPts(A){ // poligon lempeng menyusup: atas (selatan->utara) lalu bawah (balik), offset tegak lurus
+  const atas=[],bawah=[];for(let la=PEN.latS;la<=-5.55;la+=.08){const y=slabAtas(la)+DEF(la,A),y2=slabAtas(la+.02)+DEF(la+.02,A);
+    const tx=.02,ty=y2-y,l=Math.hypot(tx,ty);atas.push([la,y]);bawah.push([la+ty/l*PEN.tebal,y-tx/l*PEN.tebal]);}
+  return{atas,bawah};}
+function gambarPenampang(t,a){if(a<=0)return;const x=CUT,A=deformasi(t),Q=(la,y)=>[x,y,Z(la)];
+  const muka=[Q(PEN.latS,.02),Q(PEN.latN,.02),Q(PEN.latN,PEN.dasar),Q(PEN.latS,PEN.dasar)];
+  C.save();C.globalAlpha=a;
+  // 1 mantel (latar irisan) + garis kedalaman
+  if(jalurPoli(C,muka,false)){const s0=layarDi(Q(-9,0)),s1=layarDi(Q(-9,PEN.dasar));const g=C.createLinearGradient(0,s0?s0[1]:0,0,s1?s1[1]:H);
+    g.addColorStop(0,'#16282C');g.addColorStop(.5,'#141B1D');g.addColorStop(1,'#1C1313');C.fillStyle=g;C.fill();C.strokeStyle=rgba(P.cyanRGB,.5);C.lineWidth=2;C.stroke();}
+  C.save();jalurPoli(C,muka,false);C.clip();
+  C.lineWidth=1.2;for(let km=50;km<=330;km+=50){C.strokeStyle=rgba(P.cyanRGB,km%100?.06:.14);jalurGaris(C,[Q(PEN.latS,kmKeY(km)),Q(PEN.latN,kmKeY(km))],false);C.stroke();}
+  // 2 laut (pita cyan transparan)
+  if(jalurPoli(C,[Q(PEN.latS,0),Q(PEN.latN,0),Q(PEN.latN,-.8),Q(PEN.latS,-.8)],false)){C.fillStyle=rgba(P.cyanRGB,.2);C.fill();}
+  // 3 lempeng menyusup (Indo-Australia): isi + garis alir bergerak ke utara/bawah
+  const sl=slabPts(A),poli=[...sl.atas,...sl.bawah.slice().reverse()].map(([la,y])=>Q(la,y));
+  if(jalurPoli(C,poli,false)){C.fillStyle='#1D4A4C';C.fill();C.save();C.clip();
+    for(let j=0;j<5;j++){const f=(j+.5)/5;const ln=sl.atas.map((p,i)=>Q(lerp(p[0],sl.bawah[i][0],f),lerp(p[1],sl.bawah[i][1],f)));
+      C.setLineDash([26,22]);C.lineDashOffset=-t*46-j*9;C.strokeStyle=rgba(P.cyanRGB,.5);C.lineWidth=2.4;jalurGaris(C,ln,false);C.stroke();}
+    C.setLineDash([]);C.restore();C.strokeStyle=P.cyan;C.lineWidth=3;jalurGaris(C,sl.atas.map(([la,y])=>Q(la,y)),false);C.stroke();}
+  // 4 magma naik ke gunung api (garis putus merah-oranye)
+  const mg=[Q(-7.05,slabAtas(-7.05)),Q(-7.3,-2.2),Q(-7.4,.9)];C.setLineDash([14,12]);C.lineDashOffset=-t*40;C.strokeStyle=rgba(P.merahRGB,.7);C.lineWidth=4;jalurGaris(C,mg,false);C.stroke();C.setLineDash([]);
+  // 5 lempeng Eurasia (kerak di atas) + garis regangan yang memerah saat tekanan menumpuk
+  const sel=[];for(let la=PEN.palung;la<=PEN.latN;la+=.05)sel.push([la,prof(la)+DEF(la,A)*(la<-6.5?1:0)]);
+  let sBawah=PEN.palung;while(slabAtas(sBawah)>PEN.dasarEurasia)sBawah+=.01;const ba=[];for(let la=sBawah;la>=PEN.palung;la-=.05)ba.push([la,slabAtas(la)+DEF(la,A)]);
+  const wedge=[...sel,[PEN.latN,PEN.dasarEurasia],[sBawah,PEN.dasarEurasia],...ba].map(([la,y])=>Q(la,y));
+  if(jalurPoli(C,wedge,false)){C.fillStyle='#232D2F';C.fill();C.save();C.clip();
+    for(let j=1;j<=6;j++){const d=j*.27,ln=sel.map(([la,y])=>Q(la,y-d+DEF(la,A)*.0));const mer=A*Math.exp(-j*.12),sa=layarDi(Q(-6.2,0)),sb=layarDi(Q(-10,0));
+      const gl=C.createLinearGradient(sa?sa[0]:0,0,sb?sb[0]:W,0);gl.addColorStop(0,'rgba(110,140,145,.35)');gl.addColorStop(1,`rgba(255,90,60,${(.35+.6*mer).toFixed(3)})`);
+      C.strokeStyle=mer>.02?gl:'rgba(110,140,145,.35)';C.lineWidth=2+2.5*mer;jalurGaris(C,ln,false);C.stroke();}
+    C.restore();C.strokeStyle='#9DB4B7';C.lineWidth=2.5;jalurGaris(C,sel.map(([la,y])=>Q(la,y)),false);C.stroke();}
+  // 6 gunung api di permukaan
+  const gp=layarDi(Q(PEN.gunung,1.0+DEF(PEN.gunung,A)));if(gp){C.fillStyle=P.merah;C.beginPath();C.moveTo(gp[0],gp[1]-10);C.lineTo(gp[0]+14,gp[1]+12);C.lineTo(gp[0]-14,gp[1]+12);C.closePath();C.fill();}
+  // 7 bidang kontak terkunci (garis tebal merah-oranye, makin terang saat tekanan)
+  const kontak=[];for(let la=PEN.palung;la<=-8.6;la+=.05)kontak.push(Q(la,slabAtas(la)+DEF(la,A)));
+  C.strokeStyle=rgba(P.merahRGB,.25+.75*A);C.lineWidth=4+6*A;jalurGaris(C,kontak,false);C.stroke();
+  // 8 gelombang gempa dari fokus (lingkaran di bidang irisan)
+  const tau=t-WAKTU.lepas;if(tau>=0&&tau<2.6){const fy=slabAtas(PEN.fokus),fz=PEN.fokus,pus=layarDi(Q(fz,fy));
+    if(pus){const g=C.createRadialGradient(pus[0],pus[1],0,pus[0],pus[1],280);const ga=Math.max(0,1-tau/1.4);
+      g.addColorStop(0,rgba(P.merahRGB,.55*ga));g.addColorStop(1,rgba(P.merahRGB,0));C.fillStyle=g;C.fillRect(pus[0]-300,pus[1]-300,600,600);}
+    for(let j=0;j<5;j++){const tt=tau-j*.16;if(tt<=0)continue;const rr=tt*5.2,al=Math.max(0,1-tau/2.6)*(1-j*.15);
+      const ring=Array.from({length:48},(_,i)=>{const q=i/48*Math.PI*2;return Q(fz+Math.cos(q)*rr,fy+Math.sin(q)*rr);});
+      C.strokeStyle=rgba(P.merahRGB,.9*al);C.lineWidth=j?2:4;jalurPoli(C,ring,false);C.stroke();}
+    if(pus){C.save();C.translate(pus[0],pus[1]);C.rotate(t*2);C.fillStyle=P.tinta;C.beginPath();for(let i=0;i<10;i++){const rr=i%2?9:26,q=i*Math.PI/5;C.lineTo(Math.cos(q)*rr,Math.sin(q)*rr);}C.closePath();C.fill();C.restore();}}
+  // 9 penggaris kedalaman di sisi utara
+  C.restore();
+  const tk=-5.0;C.strokeStyle=rgba('242,244,240',.6);C.lineWidth=2;jalurGaris(C,[Q(tk,0),Q(tk,kmKeY(300))],false);C.stroke();
+  C.font=`500 26px ${P.fMono}`;C.textAlign='left';
+  for(let km=0;km<=300;km+=50){const s=layarDi(Q(tk,kmKeY(km))),s2=layarDi(Q(tk+(km%100?.18:.35),kmKeY(km)));if(!s||!s2)continue;
+    C.beginPath();C.moveTo(s[0],s[1]);C.lineTo(s2[0],s2[1]);C.stroke();if(km%100===0&&km>0){C.fillStyle=rgba('242,244,240',.75);C.fillText(km+' KM',s2[0]+10,s[1]+9);}}
+  C.restore();}
+// gunung api: garis data tegak naik + segitiga (tanda tangan "bidang/garis naik")
+function gambarGunung(t,a){if(a<=0)return;GUNUNG.forEach((g,i)=>{const t0=WAKTU.gunung+i*.055,k=E.out(seg(t,t0,t0+.6));if(k<=0)return;
+  const x=X(g[0]),z=Z(g[1]),h=1.7*k;const b=layarDi([x,0,z]),u=layarDi([x,h,z]);if(!b||!u)return;
+  C.strokeStyle=rgba(P.merahRGB,.9*a);C.lineWidth=2.5;C.beginPath();C.moveTo(b[0],b[1]);C.lineTo(u[0],u[1]);C.stroke();
+  C.fillStyle=rgba(P.merahRGB,a);C.beginPath();C.moveTo(u[0],u[1]-14);C.lineTo(u[0]+12,u[1]+8);C.lineTo(u[0]-12,u[1]+8);C.closePath();C.fill();
+  const pk=seg(t,t0,t0+1.1);if(pk<1){const rr=.2+pk*1.1;C.strokeStyle=rgba(P.merahRGB,(1-pk)*.8*a);C.lineWidth=2;
+    jalurPoli(C,Array.from({length:16},(_,j)=>{const q=j/16*Math.PI*2;return[x+Math.cos(q)*rr,0,z+Math.sin(q)*rr];}));C.stroke();}});}
+function gambarCincin(t,k,a){if(a<=0||k<=0)return;const g=sebagian(CINCIN.map(([lo,la])=>D(lo,la,.05)),E.io(k));
+  C.lineCap='round';C.lineJoin='round';[[30,.1],[14,.25],[5,1]].forEach(([w,al])=>{C.strokeStyle=rgba(P.merahRGB,al*a);C.lineWidth=w;jalurGaris(C,g);C.stroke();});
+  const uj=g[g.length-1],s=layarDi(uj);if(s&&k<1){C.fillStyle=P.tinta;C.beginPath();C.arc(s[0],s[1],8,0,7);C.fill();}}
+// debu data di depan lensa (lapisan depan, paralaks ikut arah kamera)
+const DEBU=(()=>{const r=rng(5);return Array.from({length:46},()=>({x:r()*W,y:r()*H,v:8+r()*22,s:1.5+r()*3,a:.05+r()*.14,p:.4+r()*1.4}));})();
+function gambarDebu(t){const ar=kurva(KAM,t)[4];DEBU.forEach(d=>{const x=((d.x-ar*14*d.p+t*d.v*.4)%W+W)%W,y=((d.y-t*d.v)%H+H)%H;
+  C.fillStyle=`rgba(190,235,235,${d.a.toFixed(3)})`;C.fillRect(x,y,d.s,d.s);});}
+
+/* == 8. ANOTASI & UKUR =============================================================== */
+// anotasi: kotak kecil di objek + garis siku penunjuk + judul besar (Big Shoulders) + keterangan mono
+function anotasi(s,o,k){if(!s||k<=0)return;const [x,y]=s,dx=o.dx??140,dy=o.dy??-120,warna=o.warna||P.cyan,ka=E.out(clamp(k*1.6)),kt=E.out(seg(k,.35,1));
+  let ex=x+dx,ey=y+dy;const fs=o.ukuran||64;C.font=`800 ${fs}px ${P.fJudul}`;const lw=Math.max(C.measureText(o.judul).width,o.ket?o.ket.length*16:0);
+  const kanan=dx>=0;ex=kanan?clamp(ex,AMAN.kiri,AMAN.kanan-lw-60):clamp(ex,AMAN.kiri+lw+60,AMAN.kanan);ey=clamp(ey,AMAN.atas+fs,o.bawah??1290);
+  const hx=ex+(kanan?50:-50);const L1=Math.hypot(ex-x,ey-y),L2=50,tot=L1+L2,d=tot*ka;
+  C.strokeStyle=warna;C.lineWidth=3;C.beginPath();C.moveTo(x,y);
+  if(d<=L1)C.lineTo(x+(ex-x)*d/L1,y+(ey-y)*d/L1);else{C.lineTo(ex,ey);C.lineTo(ex+(hx-ex)*(d-L1)/L2,ey);}C.stroke();
+  C.fillStyle=warna;C.fillRect(x-7,y-7,14,14);C.strokeStyle=rgba('242,244,240',.6);C.lineWidth=1.5;C.strokeRect(x-12,y-12,24,24);
+  if(kt>0){C.save();C.globalAlpha=kt;C.textAlign=kanan?'left':'right';const tx=hx+(kanan?14:-14);
+    C.shadowColor='rgba(0,0,0,.85)';C.shadowBlur=16;C.fillStyle=o.warnaJudul||P.tinta;C.font=`800 ${fs}px ${P.fJudul}`;C.fillText(o.judul,tx,ey+fs*.34-(o.ket?10:0)+(1-kt)*14);
+    if(o.ket){C.font=`500 28px ${P.fMono}`;C.fillStyle=warna;C.fillText(o.ket,tx,ey+fs*.34+30);}C.restore();}}
+// penggaris skala km (diukur dari proyeksi di titik pusat kamera)
+function gambarSkala(t,a){if(a<=0)return;const km=500,dl=km/111/Math.cos(CAM.lat*R)/2;
+  const s0=layarDi(D(CAM.lon-dl,CAM.lat)),s1=layarDi(D(CAM.lon+dl,CAM.lat));if(!s0||!s1)return;const L=Math.hypot(s1[0]-s0[0],s1[1]-s0[1]);
+  const x=70,y=1530;C.globalAlpha=a;C.strokeStyle=P.tinta;C.lineWidth=3;C.beginPath();C.moveTo(x,y-12);C.lineTo(x,y);C.lineTo(x+L,y);C.lineTo(x+L,y-12);C.stroke();
+  C.lineWidth=2;for(let i=1;i<5;i++){C.beginPath();C.moveTo(x+L*i/5,y);C.lineTo(x+L*i/5,y-7);C.stroke();}
+  C.font=`500 24px ${P.fMono}`;C.fillStyle=P.tinta;C.textAlign='left';C.fillText(km+' KM',x+L+14,y+2);C.globalAlpha=1;}
+function hud(t){const la=CAM.lat,lo=CAM.lon,tg=Math.round(CAM.pos[1]*111);
+  $('#hud').textContent=`LAT ${Math.abs(la).toFixed(2)}°${la<0?'LS':'LU'} · LON ${lo.toFixed(2)}°BT · KAMERA ${tg.toLocaleString('id-ID')} KM`;}
+
+/* == 9. TEKS & ANGKA ================================================================= */
+const hitung=(t,a,b,n)=>Math.round(n*E.out(seg(t,a,b)));
+function tulisSumber(t){let s=SUMBER[0][1];SUMBER.forEach(([a,x])=>{if(t>=a)s=x;});const el=$('#sumber');if(el._s!==s){el._s=s;el.innerHTML=s;}
+  let k=1;SUMBER.forEach(([a])=>{if(a>0)k=Math.min(k,Math.max(clamp(Math.abs(t-a)/.25),0));});el.style.opacity=(.35+.65*k).toFixed(2);}
+
+/* == 10. SCENE ======================================================================= */
+// contoh waktu kata (dipakai bila kata.js belum ada). Proyek nyata: isi SCENE.audio.vo lalu `mf.py kata`.
+const KATA_CONTOH=[["Kenapa",.3,.62],["Indonesia",.7,1.18],["sering",1.26,1.5],["banget",1.58,1.82],["gempa?",1.86,2.38],["Karena",2.86,3.18],["kita",3.22,3.42],
+  ["berdiri",3.54,3.98],["tepat",4.14,4.62],["di",4.7,4.78],["pertemuan",4.86,5.26],["tiga",5.42,5.66],["lempeng",5.74,6.06],["raksasa:",6.1,7.18],
+  ["Eurasia,",7.26,8.14],["Indo-Australia,",8.22,9.34],["dan",9.42,9.5],["Pasifik.",9.58,10.42],["Lempeng",10.7,11.02],["Indo-Australia",11.1,11.9],
+  ["terus",12.06,12.38],["bergerak",12.46,12.78],["ke",12.86,12.9],["utara,",12.94,13.74],["sekitar",13.82,14.3],["enam",14.38,14.54],["puluh",14.62,14.78],
+  ["tujuh",14.86,15.05],["milimeter",15.1,15.58],["setiap",15.7,15.98],["tahun,",16.18,16.78],["lalu",16.86,17.18],["menyusup",17.26,17.9],["ke",17.94,17.98],
+  ["bawah",18.06,18.3],["Eurasia.",18.34,18.94],["Tekanannya",19.34,19.82],["menumpuk...",19.94,21.02],["dan",21.1,21.18],["saat",21.26,21.42],["lepas,",21.5,22.06],
+  ["bumi",22.38,22.7],["berguncang.",22.86,23.58],["Tabrakan",23.98,24.38],["lempeng",24.46,24.78],["juga",24.86,25.02],["melahirkan",25.1,25.66],
+  ["seratus",25.74,26.22],["dua",26.3,26.46],["puluh",26.54,26.7],["tujuh",26.78,27.02],["gunung",27.1,27.34],["api",27.42,27.58],["aktif.",27.66,28.22],
+  ["Inilah",28.62,29.02],["cincin",29.18,29.58],["api",29.66,29.82],["kita.",29.9,30.54]].map(([w,t0,t1])=>({w,t0,t1}));
+const adaKataJs=Array.isArray(window.KATA)&&window.KATA.length>0;
+const SCENE={
+  dur:WAKTU.dur,
+  kata:adaKataJs?null:KATA_CONTOH,
+  sub:{gaya:'polos',maks:4,font:`800 80px 'Big Shoulders Display'`,warna:'#F2F4F0',aksen:'#3FD0C9',
+    kunci:['gempa?','tiga','lempeng','Eurasia,','Indo-Australia,','Pasifik.','utara,','enam','puluh','tujuh','milimeter','menyusup','lepas,','berguncang.','seratus','dua','gunung','cincin'],
+    y:(t)=>({x:W/2,y:(t>WAKTU.irisB-.3&&t<WAKTU.kembaliA+.6)?H*.775:H*.735})},
+  audio:{vo:[],sfx:[],music:null},
+  muat(){if(!siapkanPeta()){$('#galat').style.display='block';__errs.push('daratan-50m.js tidak ditemukan di folder proyek (salin dari assets/gaya/jurnalisme-visual/)');}grainOn(.14);},
+  build(tl){const w=WAKTU,o={b:14,st:.06};
+    wIn(tl,$('#bJudul'),w.judulMasuk,{...o,d:.5,st:.05});wOut(tl,$('#bJudul'),w.judulKeluar);
+    wIn(tl,$('#bLempeng'),w.lempeng+.25,o);wOut(tl,$('#bLempeng'),w.lempengKeluar);
+    wIn(tl,$('#bLaju'),w.laju,o);wOut(tl,$('#bLaju'),w.lajuKeluar);
+    wIn(tl,$('#bTekan'),w.irisB-.3,o);wOut(tl,$('#bTekan'),w.tekanKeluar);
+    wIn(tl,$('#bGunung'),w.gunung+.2,o);wOut(tl,$('#bGunung'),w.gunungKeluar);
+    wIn(tl,$('#bCincin'),w.cincin+.25,{...o,st:.1});},
+  frame(t){const w=WAKTU;tulisSumber(t);
+    $('#nLaju').textContent=hitung(t,w.hitung,w.hitungAkhir,67);$('#nGunung').textContent=hitung(t,w.hitung127,w.hitung127Akhir,127);
+    // pengukur tekanan
+    const A=deformasi(t),pct=Math.round(clamp(A)*100);$('#gIsi').style.width=(clamp(A)*100).toFixed(1)+'%';$('#gPct').textContent=t>=w.lepas&&t<w.lepas+.9?'LEPAS!':pct+'%';
+    $('#gPct').style.color=t>=w.lepas&&t<w.lepas+.9?P.merah:'';
+    if(!PETA.siap){C.drawImage(LATAR,0,0);return;}
+    // irisan: bergeser dari barat ke 110° BT, lalu kembali ke barat
+    const kI=E.io(seg(t,w.irisA,w.irisB)),kK=E.io(seg(t,w.kembaliA,w.kembaliB));
+    const aPen=kI*clamp(1-kK*3);CUT=aPen>0?lerp(X(88),X(PEN.lon),kI)-(X(PEN.lon)-X(88))*kK:-1e9;if(aPen<=0)CUT=-1e9;
+    pasangKamera(t);hud(t);
+    C.drawImage(LATAR,0,0);
+    gambarGrid(t,1-.6*aPen);
+    gambarDarat(t);
+    const kNaik=[seg(t,w.eurasia-.45,w.eurasia+.9),seg(t,w.indo-.45,w.indo+.9),seg(t,w.pasifik-.45,w.pasifik+.9)];
+    const aLemp=t<w.lempeng?0:1-.75*sstep(w.kembaliA,w.kembaliB,t)*(t<w.cincin?1:1);
+    gambarLempeng(t,kNaik,aLemp,t*(t>w.laju?1.1:.25));
+    gambarBatas(t,E.io(seg(t,w.lempeng,w.lempeng+2.2)),sstep(w.lempeng,w.lempeng+.4,t)*(1-.5*aPen));
+    gambarGempa(t,(t<w.lempeng?1:t<w.laju?.55:.25)*(1-aPen)*(1-.7*sstep(w.gunung,w.gunung+1,t)));
+    gambarPulau(t,(1-sstep(w.lempeng+3.8,w.lempeng+4.6,t))+sstep(w.kembaliB,w.kembaliB+1,t)*.8);
+    gambarPanah(t,seg(t,w.laju+.3,w.laju+2.3),1-sstep(w.irisA,w.irisA+.8,t));
+    gambarGunung(t,1-sstep(w.dur-.01,w.dur,t));
+    gambarCincin(t,seg(t,w.cincin+.6,w.cincin+2.4),1);
+    gambarPenampang(t,aPen>0?clamp(aPen*1.4):0);
+    // anotasi lempeng (ikut proyeksi)
+    if(t<w.lempengKeluar+.5){const ka=1-seg(t,w.lempengKeluar,w.lempengKeluar+.4);
+      anotasi(layarDi(D(...LEMPENG[0].jangkar)),{judul:'EURASIA',ket:'lempeng benua',dx:-40,dy:-170},seg(t,w.eurasia,w.eurasia+.8)*ka);
+      anotasi(layarDi(D(...LEMPENG[1].jangkar)),{judul:'INDO-AUSTRALIA',ket:'lempeng samudra & benua',dx:60,dy:-250,warna:P.tinta},seg(t,w.indo,w.indo+.8)*ka);
+      anotasi(layarDi(D(...LEMPENG[2].jangkar)),{judul:'PASIFIK',ket:'lempeng samudra',dx:-60,dy:-140},seg(t,w.pasifik,w.pasifik+.8)*ka);}
+    if(t>w.laju+1&&t<w.irisA+.6)anotasi(layarDi(D(110.5,-13.6,.02)),{judul:'KE UTARA',ket:'±67 mm/tahun',dx:110,dy:-170,ukuran:58},seg(t,w.laju+1.6,w.laju+2.4)*(1-seg(t,w.irisA,w.irisA+.4)));
+    if(aPen>.5){const kp=1-seg(t,w.tekanKeluar-.2,w.tekanKeluar+.2),Q=(la,y)=>[CUT,y,Z(la)];
+      anotasi(layarDi(Q(-11.6,-.45)),{judul:'INDO-AUSTRALIA',ket:'menyusup ke bawah',dx:-30,dy:260,ukuran:54},seg(t,w.irisB-.5,w.irisB+.3)*kp);
+      anotasi(layarDi(Q(-6.3,-1.0)),{judul:'EURASIA',ket:'Pulau Jawa di atasnya',dx:-30,dy:-210,ukuran:54,warna:P.tinta},seg(t,w.irisB-.2,w.irisB+.6)*kp);
+      anotasi(layarDi(Q(PEN.palung,-.62)),{judul:'PALUNG',ket:'',dx:60,dy:-120,ukuran:50,warna:P.merah},seg(t,w.irisB+.3,w.irisB+1)*kp);}
+    gambarSkala(t,(1-aPen)*sstep(.3,.9,t));
+    gambarDebu(t);}
+};

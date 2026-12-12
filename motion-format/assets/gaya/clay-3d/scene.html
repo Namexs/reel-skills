@@ -1,0 +1,619 @@
+<!--@TITLE Kenapa roti bisa mengembang? — contoh gaya Clay 3D Lembut-->
+<!--@RASIO 9:16-->
+<!--@HEAD-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Patrick+Hand&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+/* ── tampilan teks clay: tinta plum + pinggir krem tebal (seperti stiker plastisin), tanpa kotak gelap ── */
+#stage{background:#FFE3D3}
+#gl{position:absolute;left:0;top:0;display:block}
+#krim{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3;
+  background:radial-gradient(ellipse 70% 55% at 50% 48%,#FFF4E0 0%,#F8E4C2 60%,#EFD3A6 100%)}
+#vinyet{position:absolute;inset:0;pointer-events:none;z-index:4;
+  background:radial-gradient(ellipse 85% 70% at 50% 50%,rgba(120,70,80,0) 55%,rgba(120,70,80,.20) 100%)}
+.judul{position:absolute;left:0;width:100%;text-align:center;z-index:8;visibility:hidden;padding:0 150px 0 70px;
+  font:800 104px/1.02 'Baloo 2',sans-serif;color:#3A2B45;letter-spacing:-.01em;
+  text-shadow:0 0 0 #FFF6EA,4px 0 0 #FFF6EA,-4px 0 0 #FFF6EA,0 4px 0 #FFF6EA,0 -4px 0 #FFF6EA,3px 3px 0 #FFF6EA,-3px 3px 0 #FFF6EA,3px -3px 0 #FFF6EA,-3px -3px 0 #FFF6EA,
+    0 9px 0 rgba(150,90,90,.30),0 16px 26px rgba(120,60,70,.22)}
+.judul b{display:block;font-weight:800;font-size:150px;line-height:.98;color:#F2604F;
+  text-shadow:0 0 0 #FFF6EA,5px 0 0 #FFF6EA,-5px 0 0 #FFF6EA,0 5px 0 #FFF6EA,0 -5px 0 #FFF6EA,4px 4px 0 #FFF6EA,-4px 4px 0 #FFF6EA,4px -4px 0 #FFF6EA,-4px -4px 0 #FFF6EA,
+    0 12px 0 #D9483C,0 20px 30px rgba(120,50,50,.28)}
+/* label stiker clay: pil krem, ekor menunjuk benda, font tulisan tangan */
+#tags{position:absolute;inset:0;pointer-events:none;z-index:7}
+.tag{position:absolute;left:0;top:0;opacity:0;white-space:nowrap;transform-origin:50% 100%;
+  font:400 66px/1 'Patrick Hand',cursive;color:#3A2B45;background:var(--w,#FFF6EA);padding:14px 30px 12px;border-radius:40px;
+  box-shadow:inset -7px -9px 0 rgba(120,70,60,.13),inset 6px 7px 0 rgba(255,255,255,.65),0 14px 22px rgba(110,60,70,.22)}
+.tag::after{content:'';position:absolute;left:calc(50% + var(--ekor,0px) - 16px);bottom:-22px;width:32px;height:26px;background:var(--w,#FFF6EA);
+  clip-path:polygon(0 0,100% 0,50% 100%);border-radius:4px}
+.tag em{font-style:normal;color:#F2604F}
+/* rangkuman akhir: kepingan clay berurutan */
+#rekap{position:absolute;left:0;width:100%;top:520px;text-align:center;z-index:8;white-space:nowrap}
+.kep{display:inline-block;opacity:0;font:800 54px/1 'Baloo 2',sans-serif;color:#3A2B45;padding:16px 26px 10px;border-radius:30px;margin:0 2px;
+  box-shadow:inset -6px -8px 0 rgba(90,50,60,.16),inset 5px 6px 0 rgba(255,255,255,.55),0 12px 18px rgba(110,60,70,.22)}
+.panah{display:inline-block;opacity:0;font:400 58px/1 'Patrick Hand',cursive;color:#3A2B45;margin:0 4px}
+/* subtitle bawaan mesin dipakai, bayangan hitamnya diganti pinggir krem */
+#mfSub{text-shadow:0 0 0 #FFF6EA,5px 0 0 #FFF6EA,-5px 0 0 #FFF6EA,0 5px 0 #FFF6EA,0 -5px 0 #FFF6EA,4px 4px 0 #FFF6EA,-4px 4px 0 #FFF6EA,4px -4px 0 #FFF6EA,-4px -4px 0 #FFF6EA,0 10px 16px rgba(110,60,70,.25)!important}
+</style>
+<!--@BODY-->
+<div id="dunia"></div>
+<div id="krim"></div>
+<div id="vinyet"></div>
+<div class="judul" id="tJudul" style="top:215px">Kenapa roti bisa<b>mengembang?</b></div>
+<div class="judul" id="tAkhir" style="top:250px;font-size:92px">Begitulah roti<b style="font-size:128px">mengembang!</b></div>
+<div id="tags"></div>
+<div id="rekap"><span class="kep" style="background:#FFD66E">ragi</span><span class="panah">→</span><span class="kep" style="background:#A9DDF7">gas</span><span class="panah">→</span><span class="kep" style="background:#F4CB8C">gluten</span><span class="panah">→</span><span class="kep" style="background:#FFA595">oven</span></div>
+<!--@SCRIPT-->
+/* =====================================================================================
+   CONTOH GAYA · CLAY 3D LEMBUT — "Kenapa roti bisa mengembang?" (28 dtk, 9:16)
+   Dunia meja animasi plastisin: semua benda membulat, permukaan sedikit bergelombang + sidik jari samar,
+   cahaya studio lembut, bayangan kontak, warna pastel, benda bermata bulat, squash-and-stretch saat mendarat.
+   Alur: dapur mini (adonan di mangkuk) → kamera MENYELAM ke adonan → dunia mikro (ragi makan gula,
+   keluar gelembung CO2, jaring gluten menahan & menggembung) → keluar lagi: adonan jadi besar → whip ke oven
+   → roti naik & kecokelatan → loncat keluar, terbelah memperlihatkan rongga → rangkuman.
+
+   PETA BAGIAN (cari judul [n]):                                                   UNTUK TOPIK BARU
+   [0] NASKAH & WAKTU   KATA_CONTOH, kt(), WAKTU (semua detik turun dari kata)     → GANTI
+   [1] PALET & AUDIO    PAL (semua hex), AUDIO (kosong di dasar gaya)               → GANTI warna bila pakai varian
+   [2] RENDERER         three r128, ACES, bayangan lembut, kamera tunggal           → jarang diubah
+   [3] BAHAN CLAY       clay(hex,opsi): getar 12 fps (boil), gelombang, sidik jari,
+                        rim hangat, gradasi atas. Bentuk: bulat/kotakBulat/putar      → TETAP (inti gaya)
+   [4] GERAK CLAY       jatuh() squash-stretch, pantul(), muncul(), kedip(),
+                        bayangan kontak, wajah (mata bulat + senyum)                  → TETAP
+   [5] DUNIA MAKRO      dinding sapuan, meja, mangkuk+adonan, oven bermuka, loyang,
+                        roti (bisa terbelah), properti, debu tepung                  → GANTI benda topik
+   [6] DUNIA MIKRO      lantai adonan, butir pati, ragi, gula, gelembung CO2,
+                        jaring gluten (tabung yang diregangkan)                     → GANTI isi mikro
+   [7] TEKS             tag() stiker clay menempel titik 3D, judul, rangkuman       → GANTI teks
+   [8] KAMERA           rangkaian shot (fungsi dari t), krim penyambung             → atur ulang shot
+   [9] SCENE            frame(t) merangkai semuanya
+   Aturan emas: semua dari t, acak pakai rng(benih). Fakta (lihat naskah.md): ragi = jamur bersel satu yang
+   memfermentasi gula → CO2 (+ alkohol); gluten yang lentur menahan gas; di oven gas & uap air memuai (oven
+   spring), lalu ragi mati dan struktur adonan mengeras.
+   ===================================================================================== */
+
+/* ============ [0] NASKAH & WAKTU ============ */
+// Waktu kata contoh (VO mulai 0,4 dtk). Di proyek bersuara, kata.js (mf.py kata) otomatis dipakai.
+const KATA_CONTOH = [{w:"Kenapa",t0:0.40,t1:0.72},{w:"roti",t0:0.80,t1:1.04},{w:"bisa",t0:1.12,t1:1.33},{w:"mengembang?",t0:1.36,t1:2.24},{w:"Rahasianya",t0:2.48,t1:3.20},{w:"ragi,",t0:3.44,t1:4.32},{w:"jamur",t0:4.40,t1:4.72},{w:"super",t0:4.80,t1:5.04},{w:"kecil",t0:5.12,t1:5.52},{w:"di",t0:5.56,t1:5.60},{w:"dalam",t0:5.68,t1:5.92},{w:"adonan.",t0:6.00,t1:6.76},{w:"Ragi",t0:7.04,t1:7.44},{w:"memakan",t0:7.52,t1:7.84},{w:"gula,",t0:7.92,t1:8.64},{w:"lalu",t0:8.72,t1:8.96},{w:"mengeluarkan",t0:9.00,t1:9.60},{w:"gas",t0:9.68,t1:9.92},{w:"karbon",t0:10.00,t1:10.32},{w:"dioksida.",t0:10.40,t1:11.04},{w:"Gelembung",t0:11.52,t1:11.84},{w:"gasnya",t0:11.92,t1:12.32},{w:"ditahan",t0:12.44,t1:12.80},{w:"jaring",t0:12.84,t1:13.12},{w:"gluten",t0:13.16,t1:13.52},{w:"yang",t0:13.60,t1:13.68},{w:"lentur,",t0:13.72,t1:14.56},{w:"jadi",t0:14.80,t1:15.04},{w:"adonan",t0:15.20,t1:15.60},{w:"menggembung",t0:15.68,t1:16.24},{w:"kayak",t0:16.28,t1:16.48},{w:"balon.",t0:16.60,t1:17.04},{w:"Di",t0:17.52,t1:17.60},{w:"oven,",t0:17.68,t1:18.48},{w:"gas",t0:18.64,t1:18.80},{w:"dan",t0:18.88,t1:18.96},{w:"uap",t0:19.04,t1:19.20},{w:"air",t0:19.28,t1:19.52},{w:"memuai,",t0:19.60,t1:20.48},{w:"adonan",t0:20.56,t1:20.88},{w:"naik",t0:20.96,t1:21.20},{w:"lagi,",t0:21.32,t1:21.84},{w:"lalu",t0:21.88,t1:22.16},{w:"mengeras.",t0:22.21,t1:22.80},{w:"Jadilah",t0:23.12,t1:23.52},{w:"roti",t0:23.64,t1:23.80},{w:"empuk",t0:23.84,t1:24.24},{w:"yang",t0:24.32,t1:24.48},{w:"penuh",t0:24.64,t1:24.92},{w:"rongga!",t0:24.96,t1:25.68}];
+const KATA_PAKAI = (window.KATA && window.KATA.length) ? window.KATA : KATA_CONTOH;
+const bersih = w => String(w).toLowerCase().replace(/[^a-z0-9]/g, '');
+// kt('gas', 2) = detik kata "gas" ke-3 (kata yang berulang dihitung dari 0). Pencocokan: awal kata.
+const kt = (w, n = 0) => { const h = KATA_PAKAI.filter(k => bersih(k.w).startsWith(w)); return (h[n] || h[h.length - 1] || {t0: 0}).t0; };
+const WAKTU = {
+  dur: 28,
+  selam: kt('rahasianya') - .1,          // kamera menyelam ke adonan
+  mikro: kt('ragi') - .3,                // potong ke dunia mikro (tertutup krim)
+  ragi: kt('ragi'),                      // ragi bermunculan
+  tunas: kt('jamur') + .2,               // ragi bertunas
+  gula: kt('ragi', 1) - .25,             // gula berjatuhan
+  makan: kt('memakan') + .45,
+  gas: kt('mengeluarkan') - .05,         // gelembung CO2 keluar
+  co2: kt('karbon') - .2,
+  gluten: kt('ditahan') - .35,           // jaring tumbuh
+  tagGluten: kt('gluten') - .1,
+  gembung: kt('jadi') - .2,              // gelembung menggembung
+  keluar: kt('balon') - .35,             // kamera mundur keluar adonan
+  makro: kt('balon') + .12,              // potong balik ke dapur
+  whip: kt('oven') - .55,                // whip ke oven
+  oven: kt('oven'),
+  uap: kt('uap') - .3,
+  memuai: kt('memuai'),
+  naik: kt('naik') - .35,
+  keras: kt('mengeras') - .3,
+  loncat: kt('jadilah') - .15,           // roti loncat keluar oven
+  belah: kt('penuh') - .35,              // roti terbelah
+  rongga: kt('rongga'),
+  rekap: kt('rongga') + .75
+};
+WAKTU.mendarat = WAKTU.loncat + .62;
+
+/* ============ [1] PALET & AUDIO ============ */
+const PAL = {
+  dinding: '#FFA58C', dindingAtas: '#FFC9B4', meja: '#CBB7F2', mejaTepi: '#B9A2EC',
+  mangkuk: '#8DB6F2', adonan: '#F7DCB0', adonanAtas: '#FFF0D6',
+  oven: '#FF8A78', ovenAtas: '#FFB5A5', pintu: '#FFF0DE', kenop: '#7CCFC0', dalamOven: '#E9806E',
+  loyang: '#86D3C3', rotiMentah: '#F6DDB4', rotiMatang: '#D58C48', kerak: '#A9592A',
+  ragi: '#FFCF5C', ragiAtas: '#FFE7A1', gula: '#FFFFFF', gulaPink: '#FFC6D3', co2: '#9FD9F6', gluten: '#EFC07A',
+  mikroLatar: '#FBE6C6', mikroLantai: '#F4D9AD', pati: '#FFF3DC',
+  tinta: '#3A2B45', aksen: '#F2604F', pipi: '#FF9FB0', mata: '#2B2233', api: '#FF8A3D'
+};
+// Dasar gaya: tanpa file suara. Proyek bersuara mengisi ini (lihat resep, bagian Suara).
+const AUDIO = {vo: [], sfx: [], music: null};
+
+/* ============ [2] RENDERER ============ */
+const C = h => new THREE.Color(h).convertSRGBToLinear(), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const REN = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance'});
+REN.setPixelRatio(1); REN.setSize(W, H); REN.domElement.id = 'gl'; $('#dunia').appendChild(REN.domElement);
+REN.outputEncoding = THREE.sRGBEncoding; REN.toneMapping = THREE.ACESFilmicToneMapping; REN.toneMappingExposure = 1.0;
+REN.shadowMap.enabled = true; REN.shadowMap.type = THREE.PCFSoftShadowMap; REN.localClippingEnabled = true;
+const cam = new THREE.PerspectiveCamera(30, W / H, .1, 900);
+
+/* ============ [3] BAHAN CLAY ============
+   clay(hex, {amp, freq, fp, fpS, rim, rimK, atas, atasK, atasY, rough})
+   amp  = tinggi gelombang permukaan (satuan dunia) · freq = kerapatan gelombang
+   fp   = kekuatan sidik jari + bintik halus (0 = mulus) · fpS = kerapatan sidik jari
+   rim  = warna cahaya tepi hangat (kesan subsurface) · atas/atasK/atasY = gradasi ke warna lain di bagian atas
+   uBoil bergeser 12x per detik → permukaan "bergetar" halus seperti animasi stop-motion. */
+const BOIL = .28;
+const U_BOIL = {uBoil: {value: V3(0, 0, 0)}};
+const GLSL_NZ = `
+float hn(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hn(i),hn(i+vec3(1.,0.,0.)),f.x),mix(hn(i+vec3(0.,1.,0.)),hn(i+vec3(1.,1.,0.)),f.x),f.y),
+            mix(mix(hn(i+vec3(0.,0.,1.)),hn(i+vec3(1.,0.,1.)),f.x),mix(hn(i+vec3(0.,1.,1.)),hn(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
+`;
+function clay(hex, o = {}) {
+  const m = new THREE.MeshStandardMaterial(Object.assign({color: C(hex), roughness: o.rough ?? .78, metalness: 0}, o.mat || {}));
+  const u = {
+    uAmp: {value: o.amp ?? .08}, uFreq: {value: o.freq ?? .6}, uFp: {value: o.fp ?? 1}, uFpS: {value: o.fpS ?? 1.1},
+    uRim: {value: C(o.rim || '#FFC7A6')}, uRimK: {value: o.rimK ?? .45},
+    uAtas: {value: C(o.atas || hex)}, uAtasK: {value: o.atasK ?? 0}, uAtasY: {value: new THREE.Vector2(...(o.atasY || [0, 1]))}
+  };
+  m.userData.u = u;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u, U_BOIL);
+    sh.vertexShader = 'uniform float uAmp,uFreq;uniform vec3 uBoil;varying vec3 vClayP;\n' + GLSL_NZ +
+      'float clayH(vec3 p){vec3 q=p*uFreq+uBoil;return (vn(q)*.62+vn(q*2.17+vec3(5.2,1.3,7.7))*.38-.5)*2.*uAmp;}\n' +
+      sh.vertexShader
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+  vClayP = position; float clayD = 0.;
+  if (uAmp > 0.) {
+    vec3 cn = normalize(objectNormal);
+    vec3 ct1 = normalize(cross(cn, abs(cn.y) < .95 ? vec3(0.,1.,0.) : vec3(1.,0.,0.))); vec3 ct2 = cross(cn, ct1);
+    float ce = .06 / uFreq; clayD = clayH(position);
+    float d1 = clayH(position + ct1 * ce), d2 = clayH(position + ct2 * ce);
+    objectNormal = normalize(cn - ct1 * (d1 - clayD) / ce - ct2 * (d2 - clayD) / ce);
+  }`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normalize(normal) * clayD;');
+    sh.fragmentShader = 'uniform float uFp,uFpS,uRimK,uAtasK;uniform vec3 uRim,uAtas;uniform vec2 uAtasY;varying vec3 vClayP;\n' + GLSL_NZ + `
+float sidik(vec3 p){p*=uFpS;vec3 c=floor(p);vec3 f=fract(p)-.5;vec3 o=vec3(hn(c),hn(c+11.3),hn(c+23.7))-.5;
+ float r=length((f-o*.35)*vec3(1.,1.3,1.));float m=smoothstep(.34,.1,r)*step(.72,hn(c+5.7));return sin(r*90.+hn(c)*6.28)*m;}
+vec3 clayBump(vec3 sp,vec3 sn,vec2 dh,float fd){vec3 sx=dFdx(sp),sy=dFdy(sp);vec3 r1=cross(sy,sn),r2=cross(sn,sx);
+ float det=dot(sx,r1)*fd;vec3 g=sign(det)*(dh.x*r1+dh.y*r2);return normalize(abs(det)*sn-g);}
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  { float ky = smoothstep(uAtasY.x, uAtasY.y, vClayP.y); diffuseColor.rgb = mix(diffuseColor.rgb, uAtas, ky * uAtasK);
+    diffuseColor.rgb *= 1. + (vn(vClayP * .9 + 3.) - .5) * .10; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if (uFp > 0.) { float hh = (sidik(vClayP) * .007 + (vn(vClayP * uFpS * 3.) - .5) * .022) * uFp;
+    normal = clayBump(-vViewPosition, normal, vec2(dFdx(hh), dFdy(hh)), faceDirection); }`)
+      .replace('#include <tonemapping_fragment>', `{ vec3 nn = normalize(normal); float ndv = clamp(dot(nn, normalize(vViewPosition)), 0., 1.);
+    gl_FragColor.rgb += uRim * (pow(1. - ndv, 3.) * uRimK) + diffuseColor.rgb * uRim * .05; }
+  #include <tonemapping_fragment>`);
+  };
+  return m;
+}
+// --- bentuk dasar (normal analitis, sambungan rapat supaya gelombang tidak retak) ---
+function samakanNormal(g) {
+  const p = g.attributes.position, n = g.attributes.normal, peta = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const k = Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500);
+    let a = peta.get(k); if (!a) { a = [0, 0, 0, []]; peta.set(k, a); }
+    a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); a[3].push(i);
+  }
+  peta.forEach(a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; a[3].forEach(i => n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l)); });
+  n.needsUpdate = true; return g;
+}
+const bulat = (rx, ry = rx, rz = rx, ws = 64, hs = 40) => new THREE.SphereGeometry(1, ws, hs).scale(rx, ry, rz);
+function kotakBulat(w, h, d, r, n = 10) {
+  const g = new THREE.BoxGeometry(w, h, d, n, n, n), p = g.attributes.position, nm = g.attributes.normal;
+  const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, v = V3(0, 0, 0), q = V3(0, 0, 0);
+  for (let i = 0; i < p.count; i++) {
+    v.set(p.getX(i), p.getY(i), p.getZ(i)); q.set(clamp(v.x, -hx, hx), clamp(v.y, -hy, hy), clamp(v.z, -hz, hz));
+    const dlt = v.clone().sub(q); if (dlt.lengthSq() < 1e-9) dlt.set(0, 1, 0); dlt.normalize();
+    p.setXYZ(i, q.x + dlt.x * r, q.y + dlt.y * r, q.z + dlt.z * r); nm.setXYZ(i, dlt.x, dlt.y, dlt.z);
+  }
+  return g;
+}
+const putar = (titik, n = 72) => { const g = new THREE.LatheGeometry(titik.map(([x, y]) => new THREE.Vector2(x, y)), n); g.computeVertexNormals(); return samakanNormal(g); };
+function jasad(geo, mat, induk, x = 0, y = 0, z = 0, bayang = true) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = bayang; m.receiveShadow = true; if (induk) induk.add(m); return m;
+}
+
+/* ============ [4] GERAK CLAY ============ */
+// pantul: 1 tepat saat mendarat → meredam bergoyang (dipakai untuk squash)
+const pantul = (t, tDarat, kaku = 17, redam = 6) => t < tDarat ? 0 : Math.exp(-(t - tDarat) * redam) * Math.cos((t - tDarat) * kaku);
+// jatuh dari ketinggian h: memanjang saat jatuh, gepeng saat mendarat, lalu memantul kecil
+function jatuh(t, t0, t1, h) {
+  if (t < t0) return {on: false, y: h, sx: 1, sy: 1};
+  if (t < t1) { const k = (t - t0) / (t1 - t0); return {on: true, y: h * (1 - k * k), sx: 1 - .13 * k, sy: 1 + .26 * k}; }
+  const p = pantul(t, t1), hop = Math.max(0, Math.sin(clamp((t - t1 - .1) / .3) * Math.PI)) * h * .06;
+  return {on: true, y: hop, sx: 1 + .32 * p, sy: 1 - .38 * p};
+}
+// muncul dari nol dengan lontaran (skala) + goyang squash
+function muncul(t, t0, d = .45) { const k = seg(t, t0, t0 + d); if (k <= 0) return {s: 0, sx: 1, sy: 1}; const p = pantul(t, t0 + d * .6, 16, 5) * .25; return {s: E.back(k), sx: 1 + p, sy: 1 - p}; }
+const kedip = (t, benih = 0) => { const ph = (t + benih * 1.37) % 3.3; return ph < .16 ? Math.sin(ph / .16 * Math.PI) : 0; };
+// bayangan kontak lembut (bidang + gradasi radial) — bayangan peta lampu saja terlalu tajam untuk gaya clay
+const TEX_BAYANG = (() => { const c = kanvas(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(70,35,60,.62)'); g.addColorStop(.45, 'rgba(70,35,60,.32)'); g.addColorStop(1, 'rgba(70,35,60,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; })();
+function bayangan(r, induk) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * r, 2 * r), new THREE.MeshBasicMaterial({map: TEX_BAYANG, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2}));
+  m.rotation.x = -Math.PI / 2; m.position.y = .03; m.renderOrder = 1; if (induk) induk.add(m); return m;
+}
+const GEO_BOLA = new THREE.SphereGeometry(1, 32, 20), GEO_MULUT = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+const MAT_MATA = new THREE.MeshStandardMaterial({color: C(PAL.mata), roughness: .22}), MAT_KILAU = new THREE.MeshBasicMaterial({color: 0xffffff});
+const MAT_MULUT = new THREE.MeshStandardMaterial({color: C('#5B2638'), roughness: .5, side: THREE.DoubleSide}), MAT_PIPI = clay(PAL.pipi, {amp: 0, fp: 0, rimK: .2});
+// wajah: dua mata bulat mengilap + senyum (torus) / mulut menganga + pipi. o.lengkung = jari-jari permukaan (mata ikut melengkung)
+function wajah(o) {
+  const g = new THREE.Group(), R = o.lengkung || 10;
+  const mata = [-1, 1].map(s => { const e = new THREE.Group(), b = new THREE.Mesh(GEO_BOLA, MAT_MATA); b.scale.set(o.r, o.r * 1.18, o.r * .55); e.add(b);
+    const k = new THREE.Mesh(GEO_BOLA, MAT_KILAU); k.scale.setScalar(o.r * .3); k.position.set(-o.r * .32, o.r * .42, o.r * .42); e.add(k);
+    e.position.set(s * o.jarak, 0, -o.jarak * o.jarak / (2 * R)); e.rotation.y = s * Math.asin(Math.min(.9, o.jarak / R)); g.add(e); return e; });
+  const senyum = new THREE.Mesh(new THREE.TorusGeometry(o.mulut, o.mulut * .24, 10, 24, Math.PI), MAT_MATA); senyum.rotation.z = Math.PI; senyum.position.set(0, -o.r * 1.05, .02); g.add(senyum);
+  const nganga = new THREE.Group(); g.add(nganga); nganga.position.set(0, -o.r * .95, .02);
+  jasad(GEO_MULUT, MAT_MULUT, nganga, 0, 0, 0, false); const lidah = jasad(GEO_BOLA, MAT_PIPI, nganga, 0, -.62, .15, false); lidah.scale.set(.5, .3, .3);
+  const pipi = [-1, 1].map(s => { const p = new THREE.Mesh(GEO_BOLA, MAT_PIPI); p.scale.set(o.r * .85, o.r * .5, o.r * .25); p.position.set(s * o.jarak * 1.6, -o.r * 1.25, -o.jarak * o.jarak * 2.4 / (2 * R)); g.add(p); return p; });
+  return {g, atur(kd, buka = 0, lirik = 0) {
+    mata.forEach(e => { e.scale.y = Math.max(.1, 1 - kd); e.children[0].position.x = lirik * o.r * .25; });
+    nganga.visible = buka > .06; nganga.scale.set(o.mulut * 1.05, o.mulut * (.3 + 1.2 * buka), o.r * .5); senyum.visible = buka < .3; }};
+}
+
+/* ============ [5] DUNIA MAKRO (dapur mini) ============
+   Satuan ≈ cm. Meja di y = 0. Mangkuk di x −13, oven di x +19. Kamera panjang (fov 26–30) = rasa meja miniatur. */
+const S1 = new THREE.Scene(); S1.background = C(PAL.dinding);
+{ const kunci = new THREE.DirectionalLight(C('#FFF1E4'), 2.7); kunci.position.set(-34, 58, 46); kunci.target.position.set(4, 0, 0);
+  kunci.castShadow = true; kunci.shadow.mapSize.set(2048, 2048); kunci.shadow.bias = -.0006; kunci.shadow.normalBias = .05; kunci.shadow.radius = 6;
+  Object.assign(kunci.shadow.camera, {left: -48, right: 48, top: 40, bottom: -40, near: 10, far: 180});
+  const tepi = new THREE.DirectionalLight(C('#FFD3EA'), 1.0); tepi.position.set(40, 30, -50);
+  S1.add(kunci, kunci.target, tepi, new THREE.HemisphereLight(C('#EAF0FF'), C('#FFD2BE'), .78)); }
+// dinding sapuan (melengkung dari meja ke atas, seperti kertas latar studio)
+{ const g = new THREE.PlaneGeometry(260, 150, 90, 70), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), s = p.getY(i) + 75; let y, z; const R = 30;
+    if (s < 40) { y = -.2; z = 22 - s; } else if (s < 40 + Math.PI * R / 2) { const a = (s - 40) / R; y = R - R * Math.cos(a); z = -18 - R * Math.sin(a); } else { y = R + (s - 40 - Math.PI * R / 2); z = -18 - R; }
+    p.setXYZ(i, x, y, z); }
+  g.computeVertexNormals(); samakanNormal(g);
+  jasad(g, clay(PAL.dinding, {amp: .5, freq: .05, fp: .4, fpS: .25, atas: PAL.dindingAtas, atasK: 1, atasY: [10, 80], rimK: .1}), S1, 0, 0, 0, false); }
+// meja clay (lempengan bulat besar di depan dinding)
+const MEJA = jasad(kotakBulat(150, 6, 64, 2.6, 14), clay(PAL.meja, {amp: .25, freq: .12, fp: .9, fpS: .5, rimK: .2}), S1, 4, -3, 12, false);
+// mangkuk + adonan bermuka
+const MANGKUK = new THREE.Group(); MANGKUK.position.set(-13, 0, 0); S1.add(MANGKUK);
+jasad(putar([[0, 0], [3.6, 0], [4.6, .35], [5.9, 1.6], [6.9, 3.4], [7.3, 5.0], [7.15, 5.55], [6.75, 5.6], [6.5, 5.1], [6.1, 3.5], [5.2, 1.9], [3.8, 1.1], [0, .95]]),
+  clay(PAL.mangkuk, {amp: .07, freq: .5, fpS: 1.4, rim: '#E3EEFF', atas: '#B7D2FF', atasK: .6, atasY: [0, 5.6]}), MANGKUK);
+bayangan(9.5, MANGKUK);
+const ADONAN = new THREE.Group(); ADONAN.position.set(0, 1.4, 0); MANGKUK.add(ADONAN);
+const adonanM = jasad(bulat(5.6, 4.6, 5.6, 96, 64).translate(0, 4.2, 0), clay(PAL.adonan, {amp: .14, freq: .45, fpS: 1.3, atas: PAL.adonanAtas, atasK: .8, atasY: [3, 9]}), ADONAN);
+const W_ADONAN = wajah({r: .55, jarak: 1.45, mulut: .62, lengkung: 5.6}); W_ADONAN.g.position.set(0, 5.6, 5.05); W_ADONAN.g.rotation.x = -.38; ADONAN.add(W_ADONAN.g);
+// kepulan tepung saat adonan mendarat
+const KEPUL = []; { const r = rng(21), m = clay('#FFFDF5', {amp: .15, freq: .8, fp: 0, rimK: .3, mat: {transparent: true, opacity: .8, depthWrite: false}});
+  for (let i = 0; i < 12; i++) KEPUL.push({m: jasad(bulat(1, .85, 1, 24, 16), m, MANGKUK, 0, 0, 0, false), a: i / 12 * Math.PI * 2 + r() * .3, s: .7 + r() * .7}); }
+// oven bermuka (lempengan bulat disatukan, pintu terbuka ke depan seperti lidah)
+const OVEN = new THREE.Group(); OVEN.position.set(19, 0, -6); S1.add(OVEN);
+const ovenMat = clay(PAL.oven, {amp: .09, freq: .4, fpS: 1.2, atas: PAL.ovenAtas, atasK: .7, atasY: [6, 15], rim: '#FFD0C0'});
+const dalamMat = clay(PAL.dalamOven, {amp: .05, freq: .5, fpS: 1.2, rimK: .1});
+jasad(kotakBulat(17, 2.4, 14, 1.1), ovenMat, OVEN, 0, 1.2 + .9, 0);            // alas
+jasad(kotakBulat(17, 3, 14, 1.3), ovenMat, OVEN, 0, 14.0, 0);                   // atap
+jasad(kotakBulat(2.6, 12, 14, 1.1), ovenMat, OVEN, -7.2, 8.2, 0);               // dinding kiri
+jasad(kotakBulat(2.6, 12, 14, 1.1), ovenMat, OVEN, 7.2, 8.2, 0);                // dinding kanan
+jasad(kotakBulat(13, 11, 1.6, .7), dalamMat, OVEN, 0, 8.2, -6.2);               // dinding belakang
+jasad(kotakBulat(12.4, .4, 12, .2, 4), dalamMat, OVEN, 0, 3.35, 0, false);       // lantai dalam
+[-6.5, 6.5].forEach(x => [-5, 5].forEach(z => jasad(bulat(1.1, .9, 1.1), clay(PAL.kenop, {amp: .04}), OVEN, x, .7, z)));   // kaki
+const KENOP = [-3.4, 3.4].map(x => { const k = jasad(putar([[0, 0], [1.1, 0], [1.25, .5], [1.1, 1.2], [.5, 1.45], [0, 1.45]], 40), clay(PAL.kenop, {amp: .04, fpS: 2}), OVEN, x, 15.4, 3.8); return k; });
+const W_OVEN = wajah({r: .62, jarak: 2.3, mulut: .7, lengkung: 30}); W_OVEN.g.position.set(0, 14.1, 7.05); OVEN.add(W_OVEN.g);
+const PINTU = new THREE.Group(); PINTU.position.set(0, 2.6, 7.0); OVEN.add(PINTU);
+jasad(kotakBulat(13.2, 1.1, 8.4, .5), clay(PAL.pintu, {amp: .06, fpS: 1.5, rimK: .25}), PINTU, 0, -.2, 4.1);
+jasad(kotakBulat(9, .9, 1.1, .45), clay(PAL.kenop, {amp: .04}), PINTU, 0, .4, 7.6);   // gagang
+[-5.4, 5.4].forEach(x => jasad(bulat(.8, 1.4, .8), clay(PAL.kenop, {amp: .04}), PINTU, x, -1.4, 7.4));   // kaki penyangga pintu
+// talenan kayu tempat roti mendarat (kiri depan oven)
+const TALENAN = V3(5.5, 1.3, 9);
+jasad(kotakBulat(15, 1.3, 9.5, .6), clay('#EDB883', {amp: .06, fpS: 1.3, atas: '#F7D3A8', atasK: .6, atasY: [0, .65]}), S1, TALENAN.x, .65, TALENAN.z);
+jasad(bulat(1.1, .5, 1.1), clay('#D99C62', {amp: 0}), S1, TALENAN.x - 6.2, 1.25, TALENAN.z);
+bayangan(10, S1).position.set(TALENAN.x, .03, TALENAN.z);
+// elemen pemanas (tabung berliku) + rak
+const apiM = new THREE.MeshStandardMaterial({color: C('#6A3030'), emissive: C(PAL.api), emissiveIntensity: 0, roughness: .5});
+[3.9, 12.2].forEach(y => { const pts = []; for (let i = 0; i <= 6; i++) pts.push(V3(-5.2 + i * 10.4 / 6, y, (i % 2 ? -4.6 : 4.4))); jasad(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .2), 80, .32, 10, false), apiM, OVEN, 0, 0, -.6, false); });
+const rakM = clay('#D6E6F2', {amp: 0, fp: 0, rough: .5});
+for (let i = 0; i < 7; i++) jasad(new THREE.CylinderGeometry(.13, .13, 11.6, 8).rotateZ(Math.PI / 2), rakM, OVEN, 0, 4.9, -4.8 + i * 1.65, false);
+const NYALA = new THREE.PointLight(C(PAL.api), 0, 26, 2); NYALA.position.set(0, 8.5, 1); OVEN.add(NYALA);
+// loyang + roti (roti = cangkang superelips yang bisa dibelah dua; tiap belahan punya penampang berpori)
+const LOYANG = new THREE.Group(); LOYANG.position.set(0, 5.05, -.4); OVEN.add(LOYANG);
+const loyM = clay(PAL.loyang, {amp: .04, fpS: 1.6});
+jasad(kotakBulat(10.4, .6, 6.4, .28), loyM, LOYANG, 0, .3, 0);
+jasad(kotakBulat(10.4, 3.0, .6, .28), loyM, LOYANG, 0, 1.5, 2.9); jasad(kotakBulat(10.4, 3.0, .6, .28), loyM, LOYANG, 0, 1.5, -2.9);
+jasad(kotakBulat(.6, 3.0, 6.4, .28), loyM, LOYANG, 4.9, 1.5, 0); jasad(kotakBulat(.6, 3.0, 6.4, .28), loyM, LOYANG, -4.9, 1.5, 0);
+const ROTI = {hx: 4.35, hy: 2.5, hz: 2.45, e: [.42, .75, .55]};
+function rotiGeo() {
+  const g = new THREE.SphereGeometry(1, 110, 70), p = g.attributes.position, sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    let Y = sp(y, ROTI.e[1]); if (Y < -.55) Y = -.55 + (Y + .55) * .12;
+    p.setXYZ(i, sp(x, ROTI.e[0]) * ROTI.hx * (1 + .06 * Math.max(0, Y)), (Y + .6) * ROTI.hy, sp(z, ROTI.e[2]) * ROTI.hz * (1 - .1 * Math.max(0, Y))); }
+  g.computeVertexNormals(); return samakanNormal(g);
+}
+const TEX_REMAH = (() => {   // penampang roti: remah krem + rongga udara memanjang (bayangan di atas, kilau di bawah)
+  const c = kanvas(512, 512), x = c.getContext('2d'), r = rng(77);
+  const bg = x.createRadialGradient(256, 300, 40, 256, 280, 330); bg.addColorStop(0, '#FFF3DA'); bg.addColorStop(1, '#F6DFB8');
+  x.fillStyle = bg; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${190 + r() * 40 | 0},${150 + r() * 40 | 0},${100 + r() * 30 | 0},${.08 + r() * .1})`; x.beginPath(); x.arc(r() * 512, r() * 512, .8 + r() * 1.6, 0, 7); x.fill(); }
+  for (let i = 0; i < 70; i++) { const cx = 50 + r() * 412, cy = 40 + r() * 400, rr = 5 + Math.pow(r(), 1.8) * 24, ry = rr * (1.1 + r() * .6), rot = r() * .5 - .25;
+    x.save(); x.translate(cx, cy); x.rotate(rot);
+    const g = x.createLinearGradient(0, -ry, 0, ry); g.addColorStop(0, '#9C6A3C'); g.addColorStop(.55, '#C79A64'); g.addColorStop(1, '#E9CB97');
+    x.fillStyle = g; x.beginPath(); for (let k = 0; k <= 16; k++) { const a = k / 16 * Math.PI * 2, w = 1 + (r() - .5) * .35; x.lineTo(Math.cos(a) * rr * w, Math.sin(a) * ry * w); } x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(255,248,230,.85)'; x.lineWidth = 2.2; x.beginPath(); x.ellipse(0, ry * .12, rr * .95, ry * .95, 0, .35, 2.8); x.stroke(); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; })();
+function penampangGeo() {   // outline superelips di x = 0, uv dinormalkan 0..1
+  const s = new THREE.Shape(), sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e), N = 90;
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; let Y = sp(Math.sin(a), ROTI.e[1]); if (Y < -.55) Y = -.55 + (Y + .55) * .12;
+    const zz = sp(Math.cos(a), ROTI.e[2]) * ROTI.hz * (1 - .1 * Math.max(0, Y)) * .93, yy = (Y + .6) * ROTI.hy * .93 + ROTI.hy * .04;
+    i ? s.lineTo(zz, yy) : s.moveTo(zz, yy); }
+  const g = new THREE.ShapeGeometry(s, 24), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (2 * ROTI.hz) + .5, p.getY(i) / (1.6 * ROTI.hy));
+  return g;
+}
+const RG = rotiGeo(), PG = penampangGeo();
+const RT = new THREE.Group(); LOYANG.add(RT); RT.position.y = .55;     // wadah roti (bergerak keluar oven nanti)
+const rotiMat = [1, -1].map(s => { const m = clay(PAL.rotiMentah, {amp: .07, freq: .55, fpS: 1.4, atas: PAL.kerak, atasK: 0, atasY: [.6, 5.6], rim: '#FFC79A', mat: {side: THREE.DoubleSide}});
+  m.clippingPlanes = [new THREE.Plane(V3(s, 0, 0), 0)]; return m; });
+const remahMat = clay('#FFFFFF', {amp: 0, fp: .4, fpS: 2, rimK: .1, mat: {map: TEX_REMAH, emissive: C('#FFFFFF'), emissiveMap: TEX_REMAH, emissiveIntensity: .32}});
+const BELAH = [1, -1].map((s, i) => { const g = new THREE.Group(); RT.add(g);
+  jasad(RG, rotiMat[i], g); const cap = jasad(PG, remahMat, g, 0, 0, 0, false); cap.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2; cap.position.x = s * .02; return g; });
+const W_ROTI = wajah({r: .42, jarak: 1.0, mulut: .45, lengkung: 3}); W_ROTI.g.position.set(-2.1, 3.0, 2.66); W_ROTI.g.rotation.x = -.15; BELAH[1].add(W_ROTI.g);
+const BAY_ROTI = bayangan(6.5); BAY_ROTI.scale.set(1, .7, 1); S1.add(BAY_ROTI); BAY_ROTI.visible = false;
+// properti latar (lapisan tengah & belakang)
+const PROPS = new THREE.Group(); S1.add(PROPS);
+{ const pinM = clay('#EDB883', {amp: .05, fpS: 1.4, atas: '#F7D2A6', atasK: .5, atasY: [0, 2]});
+  const pin = jasad(putar([[0, -7], [.6, -7], [.75, -6.4], [.6, -5.3], [1.25, -4.9], [1.4, -4], [1.4, 4], [1.25, 4.9], [.6, 5.3], [.75, 6.4], [.6, 7], [0, 7]], 48), pinM, PROPS, -3, 1.4, 9);
+  pin.rotation.z = Math.PI / 2; pin.rotation.y = -.35; pin.position.set(-9, 1.4, 15); bayangan(5.5, PROPS).position.set(-9, .03, 15);
+  const tlr = clay('#FFF8EC', {amp: .04, fpS: 1.8, rim: '#FFE9D2'});
+  [[-23.5, 7, .3], [-21.6, 8.6, -.4]].forEach(([x, z, r]) => { const e = jasad(bulat(1.5, 1.95, 1.5), tlr, PROPS, x, 1.9, z); e.rotation.z = r; bayangan(2.4, PROPS).position.set(x, .03, z); });
+  const kar = new THREE.Group(); kar.position.set(-27, 0, -9); PROPS.add(kar);
+  jasad(kotakBulat(9, 12, 7, 2.6), clay('#FFFDF6', {amp: .2, freq: .35, fpS: 1}), kar, 0, 6, 0);
+  jasad(kotakBulat(9.3, 3.2, 7.3, 1.2), clay(PAL.aksen, {amp: .08}), kar, 0, 6.5, 0);
+  jasad(bulat(4.4, 2.2, 3.4), clay('#FFFDF6', {amp: .25, freq: .5}), kar, 0, 12.1, 0); bayangan(8, kar);
+  const toples = new THREE.Group(); toples.position.set(2.5, 0, -11); PROPS.add(toples);
+  jasad(putar([[0, 0], [2.8, 0], [3.3, .6], [3.4, 5.5], [3.0, 6.3], [0, 6.3]]), clay(PAL.gulaPink, {amp: .06, fpS: 1.4}), toples);
+  jasad(putar([[0, 6.1], [3.3, 6.1], [3.5, 6.7], [3.1, 7.3], [1.2, 7.4], [1.0, 8.3], [0, 8.4]]), clay(PAL.kenop, {amp: .04}), toples); bayangan(5, toples);
+  const pot = new THREE.Group(); pot.position.set(37, 0, -4); PROPS.add(pot);
+  jasad(putar([[0, 0], [3, 0], [3.6, 4.5], [3.9, 5], [0, 5]]), clay('#F7B39A', {amp: .06}), pot);
+  [[0, 8, 0, 2.6, 3.6], [-2, 6.4, .5, 1.6, 2.2], [2.1, 6.8, .3, 1.7, 2.4]].forEach(([x, y, z, rx, ry]) => jasad(bulat(rx, ry, rx), clay('#9CD7A3', {amp: .08, fpS: 1.5, atas: '#C5EDB5', atasK: .6, atasY: [y - ry, y + ry]}), pot, x, y, z));
+  bayangan(5, pot); }
+// manik-manik gula warna di meja (lapisan depan, memberi kedalaman)
+{ const r = rng(12), warna = ['#FF9FB0', '#FFD66E', '#9FD9F6', '#B6E3A8', '#FFFFFF', '#C9B2F5'], geo = kotakBulat(.55, .55, 1.4, .26, 4);
+  for (let i = 0; i < 46; i++) { const m = jasad(geo, clay(warna[i % 6], {amp: 0, fp: 0, rimK: .3}), S1, -26 + r() * 52, .26, 10 + r() * 26, true); m.rotation.y = r() * 6.3; } }
+// debu tepung melayang di sinar (lapisan depan)
+const DEBU = new THREE.InstancedMesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({color: C('#FFFBF2'), transparent: true, opacity: .75}), 90);
+const DEBU_D = []; { const r = rng(31); for (let i = 0; i < 90; i++) DEBU_D.push({x: -40 + r() * 80, y: r() * 26, z: -8 + r() * 34, v: .2 + r() * .4, f: r() * 6.28, s: .5 + r() * 1.2}); }
+S1.add(DEBU);
+// uap panas di oven (gumpalan krem transparan naik)
+const UAP = []; { const r = rng(55), m = clay('#FFFFFF', {amp: .25, freq: .7, fp: 0, rimK: .3, mat: {transparent: true, opacity: .5, depthWrite: false}});
+  for (let i = 0; i < 9; i++) { const u = jasad(bulat(1, 1, 1, 24, 16), m, OVEN, 0, 0, 0, false); UAP.push({m: u, x: -3.5 + r() * 7, z: -2 + r() * 4, f: r(), s: .7 + r() * .7}); } }
+
+/* ============ [6] DUNIA MIKRO (di dalam adonan) ============
+   Satuan bebas (ragi ±3,4 tinggi). Latar krem + kabut krem = terasa "di dalam adonan". */
+const S2 = new THREE.Scene(); S2.fog = new THREE.Fog(C(PAL.mikroLatar), 18, 62);
+{ const b = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.MeshBasicMaterial({color: C(PAL.mikroLatar), side: THREE.BackSide})); S2.add(b); }
+{ const k = new THREE.DirectionalLight(C('#FFF2E2'), 2.1); k.position.set(-14, 26, 18); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.bias = -.0006; k.shadow.normalBias = .04;
+  Object.assign(k.shadow.camera, {left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80});
+  const tp = new THREE.DirectionalLight(C('#FFD6E8'), .9); tp.position.set(16, 10, -18);
+  S2.add(k, tp, new THREE.HemisphereLight(C('#FFF4E4'), C('#F2C9A0'), 1.0)); }
+{ const g = new THREE.PlaneGeometry(140, 140, 150, 150).rotateX(-Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z + 2);
+    p.setY(i, sstep(7, 22, d) * (3.2 + 2.2 * Math.sin(x * .21) * Math.cos(z * .17)) + .35 * Math.sin(x * .7 + z * .4) * Math.cos(z * .55)); }
+  g.computeVertexNormals(); jasad(g, clay(PAL.mikroLantai, {amp: .18, freq: .35, fpS: .9, rimK: .15}), S2, 0, 0, 0, false); }
+// gumpalan adonan & butir pati di latar dan depan (berlapis, sedikit melayang)
+const PATI = []; { const r = rng(9), m = clay(PAL.pati, {amp: .1, freq: .8, fpS: 1.6, rim: '#FFE4C4'}), mb = clay('#F7DDB2', {amp: .5, freq: .25, fpS: .7});
+  for (let i = 0; i < 7; i++) { const a = -1.2 + i * .4 + r() * .2, d = 20 + r() * 10; jasad(bulat(4 + r() * 4, 3.5 + r() * 4, 4 + r() * 3, 48, 32), mb, S2, Math.sin(a) * d, 1 + r() * 2, -Math.cos(a) * d - 6, false); }
+  for (let i = 0; i < 26; i++) { const ms = jasad(bulat(1, .82, 1, 32, 20), m, S2, 0, 0, 0, i % 3 === 0), depan = i < 6, sisi = i % 2 ? 1 : -1;
+    PATI.push({m: ms, x: depan ? sisi * (6.5 + r() * 4) : -18 + r() * 36, y: 1 + r() * 14, z: depan ? 4 + r() * 6 : -26 + r() * 20, s: depan ? .45 + r() * .3 : .3 + r() * .55, f: r() * 6.28}); } }
+// ragi bermuka (satu bertunas)
+function buatRagi(x, z, rotY, s, benih) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; S2.add(g);
+  const b = new THREE.Group(); g.add(b);
+  const m = clay(PAL.ragi, {amp: .07, freq: .9, fpS: 2.4, atas: PAL.ragiAtas, atasK: .7, atasY: [0, 3.6], rim: '#FFE0A8'});
+  jasad(bulat(1.6, 1.78, 1.5, 64, 44).translate(0, 1.72, 0), m, b);
+  const tunas = jasad(bulat(.72, .72, .72, 40, 28), m, b, 1.05, 3.05, -.1);
+  const w = wajah({r: .2, jarak: .5, mulut: .24, lengkung: 1.6}); w.g.position.set(0, 1.95, 1.42); w.g.rotation.x = -.06; b.add(w.g);
+  const bay = bayangan(2.3, g);
+  return {g, b, tunas, w, bay, s, benih};
+}
+const RAGI = [buatRagi(0, 2.2, 0, 1, 0), buatRagi(-3.6, -.8, .45, .9, 1), buatRagi(3.7, -1.2, -.42, .92, 2)];
+// gula: kubus bulat putih/merah muda
+const GULA = [[.95, 4.1, 0, '#FFFFFF'], [-1.1, 3.9, 0, PAL.gulaPink], [-3.0, 1.3, 1, '#FFFFFF'], [2.9, .9, 2, PAL.gulaPink]].map(([x, z, ke, w], i) => {
+  const g = new THREE.Group(); S2.add(g); const m = jasad(kotakBulat(.95, .95, .95, .28, 6), clay(w, {amp: .03, freq: 2, fpS: 3, rim: '#FFFFFF', rimK: .3}), g, 0, .475, 0);
+  m.rotation.y = .4 + i; const bay = bayangan(.9, S2); return {g, m, bay, x, z, ke, i}; });
+// gelembung CO2: bola biru muda mengilap + kilau
+const co2Mat = clay(PAL.co2, {amp: .03, freq: 1.2, fp: .3, fpS: 2, rough: .38, rim: '#E6F7FF', rimK: .7});
+const GLB = [[0, 7.0, .2, 1.45], [-2.7, 6.1, -.9, 1.15], [2.8, 6.4, -1.3, 1.2], [-1.1, 9.3, -1.6, .9], [1.7, 9.5, -.9, .85], [-3.9, 8.7, -2.8, .75], [3.9, 8.9, -3.2, .72]].map(([x, y, z, r], i) => {
+  const ragi = RAGI[i % 3], m = jasad(GEO_BOLA, co2Mat, S2), k = new THREE.Mesh(GEO_BOLA, MAT_KILAU); m.add(k); k.position.set(-.38, .42, .55); k.scale.set(.2, .13, .08);
+  return {m, x, y, z, r, i, ragi, t0: 0}; });
+GLB.forEach(b => { b.t0 = WAKTU.gas + [.0, .35, .55, .9, 1.15, 1.35, 1.5][b.i]; });
+const W_GLB = wajah({r: .16, jarak: .42, mulut: .2, lengkung: 1.45}); GLB[0].m.add(W_GLB.g); W_GLB.g.position.set(0, -.05, .96); W_GLB.g.scale.setScalar(1 / 1.45);
+// jaring gluten: tabung yang titiknya dihitung ulang tiap frame (melilit gelembung, meregang saat menggembung)
+const glutenM = clay(PAL.gluten, {amp: 0, fp: .5, fpS: 4, rim: '#FFE2B0', rimK: .4});
+function tabung(nSeg, nRad = 7) {
+  const nv = (nSeg + 1) * (nRad + 1), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = [];
+  for (let i = 0; i < nSeg; i++) for (let j = 0; j < nRad; j++) { const a = i * (nRad + 1) + j, b = a + nRad + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, glutenM); m.frustumCulled = false; m.castShadow = true; S2.add(m);
+  const T = V3(0, 0, 0), N = V3(0, 0, 0), B = V3(0, 0, 0), up = V3(0, 0, 0);
+  return {m, isi(pts, rad, pusat, tampil = 1) {   // pts: Vector3[nSeg+1]; pusat: acuan arah normal (pusat gelembung) atau null
+    for (let i = 0; i <= nSeg; i++) { const p = pts[i]; T.subVectors(pts[Math.min(nSeg, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+      if (pusat) up.subVectors(p, pusat).normalize(); else up.set(0, 1, 0);
+      B.crossVectors(T, up); if (B.lengthSq() < 1e-6) B.set(1, 0, 0); B.normalize(); N.crossVectors(B, T);
+      const rr = rad * (1 - .55 * Math.pow(Math.abs(i / nSeg * 2 - 1), 6));
+      for (let j = 0; j <= nRad; j++) { const a = j / nRad * Math.PI * 2, cx = Math.cos(a), sy = Math.sin(a), k = (i * (nRad + 1) + j) * 3;
+        const nx = N.x * cx + B.x * sy, ny = N.y * cx + B.y * sy, nz = N.z * cx + B.z * sy;
+        pos[k] = p.x + nx * rr; pos[k + 1] = p.y + ny * rr; pos[k + 2] = p.z + nz * rr; nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz; } }
+    g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; g.computeBoundingSphere();
+    g.setDrawRange(0, Math.round(nSeg * tampil) * nRad * 6); m.visible = tampil > .01; }};
+}
+const LILIT = []; { const r = rng(404);   // 5 lilitan di tiap 3 gelembung besar
+  [0, 1, 2].forEach(bi => { for (let k = 0; k < 5; k++) { const ax = V3(r() - .5, r() - .5, r() - .5).normalize(), u = V3(0, 1, 0).cross(ax).normalize(), v = ax.clone().cross(u);
+    LILIT.push({tb: tabung(60), bi, u, v, a0: r() * 6.28, pj: 3.6 + r() * 2.2, f: r() * 6.28, d: k * .12 + bi * .18}); } }); }
+const SAMBUNG = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 3], [2, 4], [1, 5], [2, 6], [1, -1], [2, -2], [0, -3], [3, 4]].map(([a, b], i) => ({tb: tabung(36), a, b, d: .25 + i * .07}));
+const LANTAI_IKAT = {'-1': V3(-5.5, .4, 1.5), '-2': V3(5.8, .4, .8), '-3': V3(.5, .3, 5.5)};
+
+/* ============ [7] TEKS ============ */
+const TAG = {};
+function tag(id, teks, warna) { const el = mk('div', 'tag', $('#tags'), teks); if (warna) el.style.setProperty('--w', warna); TAG[id] = {el, w: 0, h: 0}; }
+tag('ragi', 'ragi', '#FFF3C9'); tag('gula', 'gula', '#FFFFFF'); tag('co2', 'gas CO<sub style="font-size:.6em">2</sub>', '#E4F5FF');
+tag('gluten', 'jaring <em>gluten</em>', '#FFF1DA'); tag('memuai', 'gas &amp; uap memuai', '#FFF6EA'); tag('keras', 'kerak mengeras', '#FFE9D6'); tag('rongga', 'rongga udara', '#FFF6EA');
+const _v = V3(0, 0, 0);
+function keLayar(obj, x, y, z) { _v.set(x, y, z); if (obj) obj.localToWorld(_v); _v.project(cam); return {x: (_v.x + 1) / 2 * W, y: (1 - _v.y) / 2 * H}; }
+function aturTag(id, t, a, b, p) {
+  const T = TAG[id], el = T.el, k = seg(t, a, a + .42), hl = 1 - seg(t, b, b + .22);
+  if (k <= 0 || hl <= 0) { el.style.opacity = 0; return; }
+  if (!T.w) { T.w = el.offsetWidth; T.h = el.offsetHeight; }
+  const x = clamp(p.x, AMAN.kiri + T.w / 2, AMAN.kanan - T.w / 2), y = clamp(p.y - 40, AMAN.atas + T.h, AMAN.bawah - 220);
+  const sk = E.back(k) * (.5 + .5 * hl), gy = 1 + .14 * pantul(t, a + .3, 18, 6);
+  el.style.setProperty('--ekor', clamp(p.x - x, -T.w / 2 + 34, T.w / 2 - 34) + 'px');
+  el.style.opacity = Math.min(1, k * 3) * hl;
+  el.style.transform = `translate(${x - T.w / 2}px,${y - T.h}px) scale(${sk * gy},${sk / gy})`;
+}
+
+/* ============ [8] KAMERA ============
+   Tiap shot = fungsi (t) → posisi, titik tatap, fov. Semua gerak pelan + goyang kecil; potongan adegan ditutup
+   lapisan #krim (warna adonan) supaya "menyelam" dan "keluar" dari adonan terasa menyambung. */
+const lp3 = (a, b, k) => V3(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k));
+function kamera(t) {
+  const Wk = WAKTU; let pos, tatap, fov = 28, dunia = 1;
+  if (t < Wk.mikro) {                       // 1 · dapur: adonan di mangkuk, lalu menyelam
+    const k = E.io(seg(t, 0, Wk.selam)), d = E.in(seg(t, Wk.selam, Wk.mikro));
+    pos = lp3([-5.5, 13.5, 72], [-10.5, 12, 54], k); tatap = lp3([-12.6, 8.2, 0], [-13, 7.6, 0], k);
+    pos.lerp(V3(-13, 7.9, 9.4), d); tatap.lerp(V3(-13, 7.4, 0), d * .7); fov = lerp(30, 26, d);
+  } else if (t < Wk.makro) {                // 2 · dunia mikro
+    dunia = 2; fov = 40;
+    const a = E.out(seg(t, Wk.mikro, Wk.mikro + 1.8)), b = E.io(seg(t, Wk.gula - .3, Wk.gula + .8)), c = E.io(seg(t, Wk.makan - .3, Wk.makan + .6)),
+      d = E.io(seg(t, Wk.gas + .2, Wk.co2 + .6)), e = E.io(seg(t, Wk.gluten - .5, Wk.tagGluten + .4)), f = E.s(seg(t, Wk.tagGluten + .4, Wk.keluar)), g = E.in(seg(t, Wk.keluar, Wk.makro));
+    pos = lp3([.6, 2.8, 8.5], [2.6, 5.2, 19.5], a); tatap = lp3([0, 2.1, 2], [0, 2.3, 0], a);
+    pos.lerp(V3(-2.4, 7, 19.5), b); tatap.lerp(V3(0, 2.7, 0), b);
+    pos.lerp(V3(-.8, 5.4, 16.8), c); tatap.lerp(V3(0, 2.5, 1), c);
+    pos.lerp(V3(1.6, 9.4, 24.5), d); tatap.lerp(V3(0, 6.5, -.5), d);
+    pos.lerp(V3(-2, 10, 28.5), e); tatap.lerp(V3(0, 7.4, -1), e);
+    pos.lerp(V3(.8, 9.4, 24), f); tatap.lerp(V3(0, 7.9, -1), f);
+    pos.lerp(V3(0, 12, 44), g);
+  } else if (t < WAKTU.whip + .5) {         // 3 · keluar dari adonan yang sudah besar → whip ke oven
+    const a = E.out(seg(t, Wk.makro, Wk.whip)), w = E.io(seg(t, Wk.whip, Wk.whip + .5));
+    pos = lp3([-13, 10.5, 23], [-9.5, 19, 60], a); tatap = lp3([-13, 8.6, 0], [-12.8, 7.6, 0], a);
+    pos.lerp(V3(14, 15, 72), w); tatap.lerp(V3(19, 8.5, -4), w); fov = 30;
+  } else if (t < Wk.loncat) {               // 4 · oven: dorong pelan ke mulut oven
+    const a = E.s(seg(t, Wk.whip + .5, Wk.loncat));
+    pos = lp3([14, 15, 72], [18.3, 12, 48], a); tatap = lp3([19, 8.5, -4], [19, 7.6, -4], a); fov = 30;
+  } else {                                  // 5 · roti keluar, terbelah, penutup
+    const a = E.io(seg(t, Wk.loncat - .1, Wk.mendarat + .4)), b = E.s(seg(t, Wk.mendarat + .4, Wk.dur));
+    pos = lp3([18.3, 12, 48], [3.5, 14, 72], a); tatap = lp3([19, 7.6, -4], [5.5, 5.6, 9], a);
+    pos.lerp(V3(7, 12.5, 61), b); tatap.lerp(V3(5.5, 5.0, 9), b); fov = 30;
+  }
+  pos.x += nz(t * .5, 3) * .18; pos.y += nz(t * .5, 7) * .12; tatap.x += nz(t * .4, 11) * .08;   // tangan kameramen halus
+  return {pos, tatap, fov, dunia};
+}
+
+/* ============ [9] SCENE ============ */
+const SCENE = {
+  dur: WAKTU.dur,
+  kata: KATA_PAKAI,
+  audio: AUDIO,
+  sub: {gaya: 'polos', font: "800 70px 'Baloo 2'", warna: PAL.tinta, aksen: PAL.aksen, maks: 4,
+    y: t => ({x: W / 2, y: H * lerp(.795, .655, sstep(WAKTU.gas - .3, WAKTU.gas + .5, t) * (1 - sstep(WAKTU.keluar - .3, WAKTU.keluar, t)))}),   // di mikro: meluncur naik ke celah gelembung–ragi
+    kunci: ['ragi', 'gula', 'karbon', 'dioksida', 'gluten', 'lentur', 'balon', 'oven', 'memuai', 'mengeras', 'rongga', 'mengembang']},
+  build(tl) {
+    wIn(tl, $('#tJudul'), .25, {ease: 'back.out(2.2)', d: .55, st: .09}); wOut(tl, $('#tJudul'), WAKTU.selam + .1);
+    wIn(tl, $('#tAkhir'), WAKTU.rekap - .45, {ease: 'back.out(2.2)', d: .55, st: .1});
+  },
+  frame(t) {
+    const Wk = WAKTU, bk = Math.floor(t * 12);
+    U_BOIL.uBoil.value.set(hash(bk) * BOIL, hash(bk + 71) * BOIL, hash(bk + 133) * BOIL);   // getar stop-motion 12 fps
+    const K = kamera(t); cam.fov = K.fov; cam.updateProjectionMatrix(); cam.position.copy(K.pos); cam.lookAt(K.tatap); cam.updateMatrixWorld();
+    // ---- makro ----
+    if (K.dunia === 1) {
+      // adonan bernapas, mengembang di awal (pop), lalu besar seperti balon saat kembali dari mikro
+      // hook: adonan meloncat & mendarat di mangkuk (frame 0 sudah melayang memanjang), kepulan tepung saat mendarat
+      const jl = jatuh(t, -.26, .32, 4.2), besar = t >= Wk.makro ? 1 : 0, pb = pantul(t, Wk.makro - .05, 13, 4);
+      const s = 1 + besar * .42, napas = Math.sin(t * 2.4) * .015, ax = besar ? 1 + .18 * pb : jl.sx, ay = besar ? 1 - .2 * pb : jl.sy;
+      ADONAN.position.y = 1.4 + (besar ? 0 : jl.y);
+      ADONAN.scale.set(s * (ax - napas), s * (ay + napas * 1.5), s * (ax - napas));
+      KEPUL.forEach(k => { const u = seg(t, .3, 1.25), a = k.a + u * .3; k.m.visible = u > 0 && u < 1;
+        k.m.position.set(Math.cos(a) * (6.6 + u * 4.5), 5.6 + u * 2.2 + Math.sin(u * 3) * .6, Math.sin(a) * (6.6 + u * 4.5)); k.m.scale.setScalar(k.s * (.4 + E.out(u) * .9) * (1 - u * .6)); k.m.material.opacity = .85 * (1 - u); });
+      W_ADONAN.atur(kedip(t + .9, 1), t < Wk.selam ? .5 * E.out(seg(t, 1.36, 1.7)) * (1 - seg(t, 2.1, 2.3)) : (besar ? .6 : 0), nz(t, 2) * .5);
+      // oven: nyala, wajah, kenop
+      const nyala = sstep(Wk.oven - .6, Wk.oven + .5, t);
+      apiM.emissiveIntensity = nyala * (2.2 + .4 * Math.sin(t * 9)); NYALA.intensity = nyala * (2.6 + .3 * Math.sin(t * 7.3));
+      W_OVEN.atur(kedip(t, 4), (t > Wk.loncat - .2 && t < Wk.mendarat + .6) ? .8 : 0, t > Wk.loncat ? .8 : 0);
+      KENOP.forEach((kn, i) => kn.rotation.y = nyala * 2.4 * (i ? 1 : -1));
+      // roti: mentah → naik (oven spring) → kecokelatan → loncat → terbelah
+      const naik = E.out(seg(t, Wk.naik, Wk.naik + 1.4)) * .17 + E.s(seg(t, Wk.uap, Wk.naik)) * .06, cok = E.s(seg(t, Wk.oven, Wk.keras + .6));
+      rotiMat.forEach(m => { m.color.copy(C(PAL.rotiMentah)).lerp(C(PAL.rotiMatang), cok); m.userData.u.uAtasK.value = cok * .85; m.userData.u.uAmp.value = lerp(.07, .1, cok); });
+      const getok = pantul(t, Wk.keras + .1, 22, 7) * .05;
+      let ss = 1 + naik, sx = 1, sy = 1;
+      if (t >= Wk.loncat) {   // lompat dari loyang ke pintu oven (lengkung + squash)
+        const k = seg(t, Wk.loncat, Wk.mendarat); const awal = V3(0, .55, 0), akhir = V3(TALENAN.x - 19, TALENAN.y + .05 - 5.05, TALENAN.z + 6.4);
+        const kk = E.io(k), p = awal.clone().lerp(akhir, kk); p.y += Math.sin(k * Math.PI) * 7.5; RT.rotation.y = -E.io(k) * .25;
+        if (t < Wk.mendarat) { sy = 1 + .18 * Math.sin(k * Math.PI); sx = 1 - .08 * Math.sin(k * Math.PI); } else { const pp = pantul(t, Wk.mendarat, 16, 5.5); sx = 1 + .3 * pp; sy = 1 - .34 * pp; }
+        RT.position.copy(p);
+        const wp = V3(0, 0, 0); LOYANG.localToWorld(wp.copy(p)); BAY_ROTI.visible = k > .45; BAY_ROTI.position.set(wp.x, TALENAN.y + .04, wp.z); BAY_ROTI.rotation.z = -.25;
+        BAY_ROTI.material.opacity = t < Wk.mendarat ? (k - .45) * 1.8 : 1; BAY_ROTI.scale.set(1, .7, 1).multiplyScalar(t < Wk.mendarat ? .6 + .4 * k : sx);
+      } else { RT.position.set(0, .55, 0); RT.rotation.y = 0; BAY_ROTI.visible = false; sy = 1 - getok; sx = 1 + getok * .6; }
+      const sl = 1 + (ss - 1) * .25; RT.scale.set(sl * sx, ss * sy, sl * sx); RT.updateMatrixWorld(true);
+      const bl = E.back(seg(t, Wk.belah, Wk.belah + .65));
+      BELAH.forEach((g, i) => { const s = i ? -1 : 1; g.position.x = s * bl * 2.2; g.rotation.y = s * bl * .72; g.position.z = bl * .4; g.updateMatrixWorld(true);
+        const pl = rotiMat[i].clippingPlanes[0]; pl.normal.set(s, 0, 0); pl.constant = 0; pl.applyMatrix4(g.matrixWorld); });
+      W_ROTI.atur(kedip(t, 6), t > Wk.mendarat - .3 ? .55 + .2 * Math.sin(t * 6) * seg(t, Wk.rongga, Wk.rongga + .3) : 0, t > Wk.loncat ? -.5 : 0);
+      // uap
+      const uapOn = sstep(Wk.uap - .3, Wk.uap + .4, t) * (1 - sstep(Wk.loncat - .3, Wk.loncat + .1, t));
+      UAP.forEach(u => { const c = (t * .35 + u.f) % 1; u.m.position.set(u.x + Math.sin(c * 6 + u.f * 9) * .6, 8.6 + c * 5.5 + naik * 2.5, u.z); u.m.scale.setScalar(u.s * (.5 + c * 1.1)); u.m.visible = uapOn > .02 && c < .96; u.m.material.opacity = .45 * uapOn; });
+      // debu tepung
+      const mt = new THREE.Matrix4(); DEBU_D.forEach((d, i) => { mt.makeScale(d.s, d.s, d.s); mt.setPosition(d.x + Math.sin(t * .4 + d.f) * 1.5, (d.y + t * d.v) % 26, d.z + Math.cos(t * .3 + d.f) * 1.2); DEBU.setMatrixAt(i, mt); }); DEBU.instanceMatrix.needsUpdate = true;
+      REN.render(S1, cam);
+    } else {
+      // ---- mikro ----
+      RAGI.forEach((r, i) => {
+        const j = jatuh(t, Wk.ragi - .45 + i * .22, Wk.ragi - .05 + i * .22, 7);
+        const mkn = Math.max(0, Math.sin(clamp((t - Wk.makan - .35 - i * .15) / .9) * Math.PI * 3)) * .1;
+        let sendawa = 0; GLB.forEach(b => { if (b.ragi === r) sendawa += Math.max(0, pantul(t, b.t0 + .05, 18, 7)); });
+        const nps = Math.sin(t * 2.6 + i) * .02;
+        r.g.visible = j.on; r.g.position.y = j.y;
+        r.b.scale.set(r.s * (j.sx + mkn * .8 + sendawa * .15 - nps), r.s * (j.sy - mkn - sendawa * .2 + nps), r.s * (j.sx + mkn * .8 + sendawa * .15 - nps));
+        r.bay.scale.setScalar(clamp(1 - j.y / 9) * j.sx); r.bay.position.y = .05 - j.y;
+        r.tunas.scale.setScalar(i === 0 ? E.back(seg(t, Wk.tunas, Wk.tunas + .6)) : i === 2 ? .55 : 0);
+        const buka = clamp(seg(t, Wk.makan - .25 + i * .15, Wk.makan + .1 + i * .15) - seg(t, Wk.makan + .45 + i * .15, Wk.makan + .6 + i * .15));
+        r.w.atur(t < Wk.ragi + .4 + i * .22 ? 0 : kedip(t, i * 2.1), buka * .95 + (t > Wk.gas && t < Wk.gas + 1.8 ? .35 * sendawa : 0), t < Wk.gula + .2 ? (i - 1) * -.5 : t < Wk.gas ? 0 : -.2);
+        r.w.g.rotation.x = t > Wk.gas ? -.06 - .3 * sstep(Wk.gas, Wk.gas + .5, t) : -.06;   // menengadah melihat gelembung
+      });
+      S2.updateMatrixWorld();
+      GULA.forEach(g => {   // jatuh → mendarat (squash) → melompat ke mulut ragi, mengecil
+        const t0 = Wk.gula + g.i * .17, j = jatuh(t, t0, t0 + .5, 9), r = RAGI[g.ke];
+        const tm = Wk.makan - .15 + g.ke * .15 + (g.i === 1 ? .35 : 0), km = E.io(seg(t, tm, tm + .45));
+        const mulut = V3(0, 1.62, 1.5); r.b.localToWorld(mulut);
+        const x = lerp(g.x, mulut.x, km), z = lerp(g.z, mulut.z, km), y = lerp(j.y, mulut.y - .3, km) + Math.sin(km * Math.PI) * 1.6;
+        g.g.visible = j.on && km < .98; g.g.position.set(x, y, z); const sc = 1 - km * .9; g.g.scale.set(j.sx * sc, j.sy * sc, j.sx * sc);
+        g.bay.visible = g.g.visible; g.bay.position.set(x, .05, z); g.bay.scale.setScalar(clamp(1 - y / 10) * sc);
+      });
+      // gelembung: keluar dari kepala ragi, naik berliku ke posisi, lalu menggembung saat ditahan gluten
+      const gb = E.s(seg(t, Wk.gembung, Wk.keluar + .2));
+      GLB.forEach(b => { const k = E.out(seg(t, b.t0, b.t0 + 1.3)), top = V3(0, 3.5, .2); b.ragi.b.localToWorld(top);
+        const ps = top.clone().lerp(V3(b.x, b.y, b.z), k); ps.x += Math.sin(k * Math.PI) * .8 * (b.i % 2 ? 1 : -1);
+        const besar = b.i < 3 ? 1 + .75 * gb : 1 + .35 * gb, r0 = b.r * lerp(.25, 1, E.back(seg(t, b.t0, b.t0 + .55))) * besar;
+        const gy = pantul(t, b.t0 + .5, 14, 4) * .12, gw = Math.sin(t * 3 + b.i) * .025;
+        b.m.visible = t >= b.t0; b.m.position.copy(ps); b.m.position.y += (b.i < 3 ? gb * (b.i ? .4 : .9) : gb * 1.6);
+        b.m.scale.set(r0 * (1 + gy + gw), r0 * (1 - gy - gw), r0 * (1 + gy + gw)); b.pos = b.m.position; b.rr = r0; });
+      W_GLB.atur(kedip(t, 3), t > Wk.gembung ? .45 * gb : 0, 0);
+      const tumbuh = k => E.out(seg(t, Wk.gluten + k, Wk.gluten + k + 1.0));
+      LILIT.forEach(L => { const b = GLB[L.bi], tp = tumbuh(L.d), pts = [];
+        for (let i = 0; i <= 60; i++) { const a = L.a0 + i / 60 * L.pj, gel = 1 + (1 - gb) * .06 * Math.sin(a * 5 + L.f + t * 1.5) + .035;
+          pts.push(b.pos.clone().addScaledVector(L.u, Math.cos(a) * b.rr * gel).addScaledVector(L.v, Math.sin(a) * b.rr * gel)); }
+        L.tb.isi(pts, lerp(.11, .075, gb), b.pos, tp); });
+      SAMBUNG.forEach(S => { const A = GLB[S.a], tp = tumbuh(S.d), pts = [];
+        const pb = S.b >= 0 ? GLB[S.b].pos : LANTAI_IKAT[S.b], rb = S.b >= 0 ? GLB[S.b].rr : 0;
+        const dir = pb.clone().sub(A.pos).normalize(), p0 = A.pos.clone().addScaledVector(dir, A.rr * .96), p1 = pb.clone().addScaledVector(dir, -rb * .96);
+        const kendur = (1 - gb) * .7 + .1;
+        for (let i = 0; i <= 36; i++) { const k = i / 36; const p = p0.clone().lerp(p1, k); p.y -= Math.sin(k * Math.PI) * kendur; p.x += Math.sin(k * Math.PI * 2 + S.d * 9 + t) * .06; pts.push(p); }
+        S.tb.isi(pts, lerp(.1, .065, gb), null, tp); });
+      PATI.forEach((p, i) => { p.m.position.set(p.x + Math.sin(t * .3 + p.f) * .6, p.y + Math.sin(t * .5 + p.f * 2) * .4, p.z); p.m.scale.setScalar(p.s); p.m.rotation.set(p.f, t * .2 + p.f, 0); });
+      REN.render(S2, cam);
+    }
+    // ---- lapisan krim penyambung (menyelam / keluar adonan) ----
+    const kr = Math.max(E.in(seg(t, Wk.mikro - .4, Wk.mikro)) * (t < Wk.mikro ? 1 : 0), t >= Wk.mikro && t < Wk.makro ? 1 - E.out(seg(t, Wk.mikro, Wk.mikro + .5)) : 0,
+      t < Wk.makro ? E.in(seg(t, Wk.makro - .35, Wk.makro)) : 1 - E.out(seg(t, Wk.makro, Wk.makro + .45)));
+    $('#krim').style.opacity = kr;
+    REN.domElement.style.filter = `blur(${(Math.sin(seg(t, Wk.whip, Wk.whip + .5) * Math.PI) * 7).toFixed(2)}px)`;
+    // ---- label stiker ----
+    const ragiP = K.dunia === 2 ? keLayar(RAGI[0].b, 0, 3.7, 0) : {x: 0, y: 0};
+    aturTag('ragi', t, Wk.ragi + .15, Wk.gula - .2, ragiP);
+    aturTag('gula', t, Wk.gula + .55, Wk.makan + .1, K.dunia === 2 ? keLayar(GULA[0].g, 0, 1.2, 0) : {x: 0, y: 0});
+    aturTag('co2', t, Wk.co2, Wk.gluten + .3, K.dunia === 2 ? keLayar(null, GLB[0].pos.x, GLB[0].pos.y + GLB[0].rr, GLB[0].pos.z) : {x: 0, y: 0});
+    aturTag('gluten', t, Wk.tagGluten, Wk.keluar - .15, K.dunia === 2 ? keLayar(null, GLB[1].pos.x - .3, GLB[1].pos.y + GLB[1].rr * 1.05, GLB[1].pos.z) : {x: 0, y: 0});
+    aturTag('memuai', t, Wk.memuai - .2, Wk.keras - .15, K.dunia === 1 ? keLayar(LOYANG, -.5, 4.7, .5) : {x: 0, y: 0});
+    aturTag('keras', t, Wk.keras + .05, Wk.loncat - .05, K.dunia === 1 ? keLayar(LOYANG, 1.8, 6.4, 1) : {x: 0, y: 0});
+    aturTag('rongga', t, Wk.rongga - .05, Wk.rekap - .3, K.dunia === 1 ? keLayar(BELAH[0], 1.4, 5.6, 1) : {x: 0, y: 0});
+    // ---- rangkuman akhir ----
+    $$('#rekap > span').forEach((el, i) => { const m = muncul(t, Wk.rekap + .1 + i * .16, .4); el.style.opacity = Math.min(1, m.s * 2); el.style.transform = `translateY(${(1 - Math.min(1, m.s)) * 40}px) scale(${m.s * m.sx},${m.s * m.sy})`; });
+  }
+};

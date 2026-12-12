@@ -1,0 +1,530 @@
+<!--@TITLE Gimana gunung api bisa meletus? · contoh gaya Dunia Blok Pixel 8-bit-->
+<!--@RASIO 9:16-->
+<!--@HEAD-->
+<!-- Gaya DUNIA BLOK PIXEL 8-BIT · font: Press Start 2P (judul, HUD, kata besar) + Pixelify Sans 500/700 (kotak dialog, label) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+#stage{background:#0E0B16}
+#px{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.muatFont{position:absolute;left:-9999px;top:0}
+</style>
+<!--@BODY-->
+<canvas id="px" width="270" height="480"></canvas>
+<span class="muatFont" style="font:8px 'Press Start 2P'">A</span><span class="muatFont" style="font:500 16px 'Pixelify Sans'">A</span><span class="muatFont" style="font:700 16px 'Pixelify Sans'">A</span>
+<!--@SCRIPT-->
+/* =====================================================================================
+   GAYA: DUNIA BLOK PIXEL 8-BIT  ·  contoh 29,6 dtk (9:16)  ·  topik: "Gimana gunung api bisa meletus?"
+   Semua digambar ke SATU kanvas kecil 270×480 (= 1080×1920 dibagi 4) lalu diperbesar tajam (pixelated).
+   Aturan pixel: semua koordinat dibulatkan (R), kamera bergerak per 1 piksel kanvas, tanpa rotasi/skala halus,
+   tanpa blur. Bayangan & gradasi = dithering Bayer 4×4. Tanpa gambar luar.
+   PETA BAGIAN (cari "== n."):
+     1. PALET .............. 18 warna; semua warna dunia diambil dari sini            <- boleh ganti per video
+     2. ALAT PIXEL ......... kotak, dither, garis, bulat, kan() kanvas kecil, garisTepi() outline
+     3. FONT PIXEL ......... tulis()/lebar(): teks ditajamkan (ambang alpha) di kanvas kecil
+     4. AVATAR BLOK ........ avatar(c,x,y,{pose,arah,eks,t}) + POSE_AV + EKS_AV (kepala kotak, badan & tungkai balok)
+     5. KAMERA ............. kam(t): keyframe KAM per level, dibulatkan + getar(t)
+     6. LEVEL 1 PERMUKAAN .. langit, gunung jauh, gunung api, bukit, tanah ubin, koin (paralaks 5 lapis)   <- GANTI
+     7. LEVEL 2 PENAMPANG .. dunia potong-lintang: gua, dapur magma, pipa, kawah, letusan, lava        <- GANTI
+     8. PARTIKEL ........... bara, debu, asap, serpihan (dihitung analitis dari t)
+     9. HUD & UI ........... HUD skor/koin/HP/level, termometer, bar tekanan, jendela item, label, kartu LEVEL, wipe pixel
+    10. KOTAK DIALOG ....... subtitle = kotak dialog game, kata diketik per huruf mengikuti suara
+    11. SCENE .............. WAKTU (semua detik penting), KATA_CONTOH, jalur avatar, urutan gambar per frame
+   Untuk topik baru: ganti bagian 6–7 (dunia & benda topik), WAKTU, JALUR avatar, KAM, teks HUD/label, KATA_CONTOH.
+   Bagian 1–5 & 8–10 biasanya tetap (ganti palet bila mau beda suasana).
+   ===================================================================================== */
+
+/* == 1. PALET ======================================================================== */
+const P={ink:'#0E0B16',malam:'#24193A',batu1:'#3E2B45',batu2:'#5E3F52',batu3:'#865A5E',batu4:'#B58670',krem:'#F4EBD0',
+  langit1:'#2F4FA8',langit2:'#4C8FE0',langit3:'#94D2F5',hijau1:'#23703F',hijau2:'#63BE4B',
+  emas:'#FFD447',jingga:'#FF8C21',merah:'#DD3127',marun:'#7C1636',kulit:'#F3B487',toska:'#1FB3A6'};
+
+/* == 2. ALAT PIXEL =================================================================== */
+const SK=4, LW=Math.round(W/SK), LH=Math.round(H/SK);          // kanvas kecil: 270×480 untuk 9:16
+const cv=$('#px');cv.width=LW;cv.height=LH;const X=cv.getContext('2d');X.imageSmoothingEnabled=false;
+const PI=Math.PI,R=Math.round;
+const ZA={atas:Math.ceil(AMAN.atas/SK),bawah:Math.floor(AMAN.bawah/SK),kiri:Math.ceil(AMAN.kiri/SK),kanan:Math.floor(AMAN.kanan/SK)}; // zona aman (piksel kecil)
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
+const bay=(x,y)=>BAY[((y&3)<<2)|(x&3)];
+function kan(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingEnabled=false;return[c,x];}
+const RGB={},rgb=h=>RGB[h]||(RGB[h]=[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
+/* lukis: isi kanvas per piksel lewat ImageData (cepat, untuk lapis statis yang dibuat sekali). fn(x,y) -> hex atau null */
+function lukis(x,w,h,fn){const d=x.createImageData(w,h),a=d.data;for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const col=fn(xx,y);if(!col)continue;const k=rgb(col),i=(y*w+xx)*4;a[i]=k[0];a[i+1]=k[1];a[i+2]=k[2];a[i+3]=255;}x.putImageData(d,0,0);}
+/* lapis piksel cepat (ImageData) untuk efek per-piksel yang luas: pset() lalu plFlush(ctx) menempelkannya */
+const[PLc,PLx]=kan(LW,LH),PLd=PLx.createImageData(LW,LH),PL32=new Uint32Array(PLd.data.buffer);let PLkotor=false;
+const U32={},u32=h=>U32[h]??(U32[h]=((255<<24)|(rgb(h)[2]<<16)|(rgb(h)[1]<<8)|rgb(h)[0])>>>0);
+function pset(x,y,h){if(x<0||y<0||x>=LW||y>=LH)return;PL32[y*LW+x]=u32(h);PLkotor=true;}
+function plFlush(c){if(!PLkotor)return;PLx.putImageData(PLd,0,0);c.drawImage(PLc,0,0);PL32.fill(0);PLkotor=false;}
+function kotak(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(R(x),R(y),R(w),R(h));}
+/* dither: pola dikunci ke koordinat DUNIA (ox,oy) supaya tidak "merayap" saat kamera bergerak */
+function dither(c,x0,y0,w,h,col,a,ox=0,oy=0){if(a<=0)return;x0=R(x0);y0=R(y0);w=R(w);h=R(h);c.fillStyle=col;if(a>=1){c.fillRect(x0,y0,w,h);return;}
+  if(w*h>1500&&c===X){for(let y=Math.max(0,y0);y<Math.min(LH,y0+h);y++)for(let x=Math.max(0,x0);x<Math.min(LW,x0+w);x++)if(bay(x+ox,y+oy)<a)pset(x,y,col);plFlush(c);return;}
+  for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)if(bay(x+ox,y+oy)<a)c.fillRect(x,y,1,1);}
+function garis(c,x0,y0,x1,y1,col,putus=0){x0=R(x0);y0=R(y0);x1=R(x1);y1=R(y1);c.fillStyle=col;const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy,n=0;
+  for(;;){if(!putus||(n++%putus)<putus-1)c.fillRect(x0,y0,1,1);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx;}if(e2<=dx){e+=dx;y0+=sy;}}}
+let MODE_PL=false;   // true = bulat() menulis ke lapis piksel cepat (panggil plFlush sesudahnya)
+function bulat(c,cx,cy,r,col,a=1,ox=0,oy=0){cx=R(cx);cy=R(cy);if(r<.5){if(a>=1||bay(cx+ox,cy+oy)<a)kotak(c,cx,cy,1,1,col);return;}c.fillStyle=col;const rr=r*r;
+  for(let y=-Math.ceil(r);y<=Math.ceil(r);y++)for(let x=-Math.ceil(r);x<=Math.ceil(r);x++)if(x*x+y*y<=rr+r*.8&&(a>=1||bay(cx+x+ox,cy+y+oy)<a)){if(MODE_PL)pset(cx+x,cy+y,col);else c.fillRect(cx+x,cy+y,1,1);}}
+/* outline 1 px warna tinta di sekeliling semua piksel tak-transparan (khas sprite 8-bit) */
+function garisTepi(cx,w,h,col=P.ink){const d=cx.getImageData(0,0,w,h),a=d.data,m=[];const isi=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&a[(y*w+x)*4+3]>0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!isi(x,y)&&(isi(x-1,y)||isi(x+1,y)||isi(x,y-1)||isi(x,y+1)))m.push([x,y]);cx.fillStyle=col;m.forEach(([x,y])=>cx.fillRect(x,y,1,1));}
+const langkah=(t,fps)=>Math.floor(t*fps);                       // animasi sprite patah-patah (8–10 fps)
+const loncat=(k,h)=>-4*h*k*(1-k);                               // lengkung lompat parabola
+
+/* == 3. FONT PIXEL =================================================================== */
+const F={besar:"'Press Start 2P'",teks:"'Pixelify Sans'"};
+const TXC=new Map(),[,MC]=kan(4,4);
+function fnt(size,fam,tebal){return `${fam===F.teks?(tebal||500)+' ':''}${size}px ${fam}`;}
+function lebar(s,size=16,fam=F.teks,tebal){MC.font=fnt(size,fam,tebal);return Math.ceil(MC.measureText(s).width);}
+function tbm(s,size,col,fam,tebal){const k=s+'|'+size+'|'+col+'|'+fam+'|'+tebal;let c=TXC.get(k);if(c)return c;const f=fnt(size,fam,tebal);MC.font=f;
+  const w=Math.ceil(MC.measureText(s).width)+3,h=size+6;const[cc,x]=kan(w,h);x.font=f;x.textBaseline='top';x.fillStyle=col;x.fillText(s,1,1);
+  const d=x.getImageData(0,0,w,h);for(let i=3;i<d.data.length;i+=4)d.data[i]=d.data[i]>110?255:0;x.putImageData(d,0,0);
+  if(document.fonts.check(f))TXC.set(k,cc);return cc;}
+/* tulis teks: o.tepi = garis tinta 1 px, o.bayang = bayangan keras (px), o.tengah = rata tengah di x */
+function tulis(c,s,x,y,col,size=16,fam=F.teks,o={}){if(o.tengah)x-=lebar(s,size,fam,o.tebal)/2;x=R(x);y=R(y);
+  if(o.bayang){const b=tbm(s,size,o.warnaBayang||P.ink,fam,o.tebal);for(let i=1;i<=o.bayang;i++)c.drawImage(b,x+i,y+i);}
+  if(o.tepi!==false){const b=tbm(s,size,o.warnaTepi||P.ink,fam,o.tebal);for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]])c.drawImage(b,x+dx,y+dy);}
+  c.drawImage(tbm(s,size,col,fam,o.tebal),x,y);}
+
+/* == 4. AVATAR BLOK ==================================================================
+   Tokoh "PIKO": kepala kotak 12×11, topi merah, badan balok 10×10 bergaris emas, tungkai balok 4×8 / lengan 3×9.
+   Tungkai diputar per piksel (pemetaan balik) → tetap tajam. Sprite di-cache per (pose, frame, ekspresi, kedip).
+   Sudut tungkai: 0 = lurus ke bawah, + = ke depan (arah hadap), ±2.6 = terangkat. Indeks 0 = sisi belakang, 1 = depan. */
+const POSE_AV={
+  diri:  f=>({kaki:[.05,-.05],tangan:[.14,-.14],bob:f%2?-1:0}),
+  lari:  f=>[{kaki:[.6,-.6],tangan:[-.7,.7],bob:0},{kaki:[.15,-.15],tangan:[-.2,.2],bob:-1},{kaki:[-.6,.6],tangan:[.7,-.7],bob:0},{kaki:[-.15,.15],tangan:[.2,-.2],bob:-1}][f%4],
+  lompat:f=>({kaki:[.75,-.3],tangan:[-2.5,2.3],bob:0}),
+  jatuh: f=>({kaki:[.5,-.5],tangan:f%2?[-2.4,2.8]:[-2.8,2.4],bob:0}),
+  kaget: f=>({kaki:[.22,-.22],tangan:[-2.55,2.55],bob:f%2?-1:0}),
+  tunjuk:f=>({kaki:[.05,-.05],tangan:[.12,1.45],bob:0}),
+  bawah: f=>({kaki:[.05,-.05],tangan:[.12,.55],bob:0}),
+  sorak: f=>({kaki:[.1,-.1],tangan:f%2?[-2.95,.2]:[-2.7,.35],bob:f%2?-2:0})};
+const EKS_AV=['normal','kaget','senang','panas','yakin'];
+const AVC=new Map();
+function spriteAv(pose,f,eks,kedip){const key=pose+f+eks+kedip;let s=AVC.get(key);if(s)return s;
+  const SW=44,SH=52,OX=22,OY=48;const[c,x]=kan(SW,SH);const p=POSE_AV[pose](f),b=p.bob;
+  const px=(X0,Y0,col)=>{x.fillStyle=col;x.fillRect(OX+X0,OY+Y0+b,1,1);};
+  const blok=(x0,y0,w,h,col)=>{x.fillStyle=col;x.fillRect(OX+x0,OY+y0+b,w,h);};
+  function tungkai(jx,jy,a,w,len,warna){const dx=Math.sin(a),dy=Math.cos(a),qx=Math.cos(a),qy=-Math.sin(a);
+    for(let yy=-14;yy<=14;yy++)for(let xx=-14;xx<=14;xx++){const vx=xx+.5,vy=yy+.5,v=vx*dx+vy*dy,u=vx*qx+vy*qy;
+      if(v>=0&&v<len&&u>=-w/2&&u<w/2)px(Math.floor(jx+xx),Math.floor(jy+yy),warna(v,u,w,len));}}
+  const celana=(v,u,w,len)=>v>=len-2?(u>w/2-1.5?P.ink:P.batu1):(u>w/2-1.2?P.malam:P.langit1);
+  const lengan=(v,u,w)=>v<3?(u>w/2-1.2?P.hijau1:P.toska):(u>w/2-1.2?P.batu4:P.kulit);
+  // urutan: lengan belakang, kaki, badan, lengan depan, kepala
+  tungkai(-6,-18,p.tangan[0],3,9,lengan);
+  tungkai(-2.5,-10,p.kaki[0],4,9,celana);tungkai(2.5,-10,p.kaki[1],4,9,celana);
+  blok(-5,-19,10,10,P.toska);blok(3,-19,2,10,P.hijau1);blok(-5,-19,1,9,P.langit3);
+  blok(-5,-15,10,2,P.emas);blok(3,-15,2,2,P.jingga);blok(-5,-10,10,1,P.batu1);
+  tungkai(6,-18,p.tangan[1],3,9,lengan);
+  // kepala
+  blok(-6,-30,12,11,P.kulit);blok(4,-30,2,11,P.batu4);blok(-6,-30,12,1,P.kulit);
+  blok(-6,-33,12,4,P.merah);blok(-6,-30,12,1,P.marun);blok(-4,-33,4,1,P.jingga);blok(6,-30,3,1,P.marun);blok(6,-31,2,1,P.merah);
+  blok(-6,-29,2,4,P.batu1);
+  const e1=-1,e2=3;
+  if(kedip){blok(e1,-25,2,1,P.ink);blok(e2,-25,2,1,P.ink);}
+  else if(eks==='kaget'){blok(e1-1,-27,2,3,P.ink);blok(e2,-27,2,3,P.ink);px(e1-1,-27,P.krem);px(e2,-27,P.krem);blok(e1-1,-29,2,1,P.batu1);blok(e2,-29,2,1,P.batu1);blok(1,-23,2,2,P.marun);}
+  else if(eks==='senang'){[e1,e2].forEach(e=>{px(e-1,-25,P.ink);px(e,-26,P.ink);px(e+1,-25,P.ink);});blok(-1,-22,5,1,P.marun);px(-2,-23,P.marun);px(4,-23,P.marun);px(-4,-23,P.merah);px(5,-23,P.merah);}
+  else if(eks==='panas'){blok(e1,-26,1,2,P.ink);blok(e2,-26,1,2,P.ink);px(0,-22,P.marun);px(1,-23,P.marun);px(2,-22,P.marun);px(3,-23,P.marun);px(-4,-23,P.merah);px(5,-23,P.merah);
+    blok(7,-28,2,3,P.langit3);px(8,-29,P.langit3);blok(-9,-25,2,2,P.langit3);}
+  else if(eks==='yakin'){blok(e1,-26,1,2,P.ink);blok(e2,-26,1,2,P.ink);blok(e1-1,-28,3,1,P.batu1);blok(e2-1,-28,3,1,P.batu1);blok(0,-22,4,1,P.marun);px(4,-23,P.marun);}
+  else{blok(e1,-26,1,2,P.ink);blok(e2,-26,1,2,P.ink);blok(0,-22,3,1,P.marun);px(3,-23,P.marun);}
+  garisTepi(x,SW,SH);
+  s={c,OX,OY};AVC.set(key,s);return s;}
+/* gambar avatar: titik (x,y) = kaki di dunia layar. o.pose, o.f (frame), o.arah (1 kanan / -1 kiri), o.eks, o.t (untuk kedip) */
+function avatar(c,x,y,o){const f=o.f??0,kedip=o.eks!=='kaget'&&o.eks!=='senang'&&((o.t??0)%2.7)<.1;const s=spriteAv(o.pose||'diri',f,o.eks||'normal',kedip);
+  x=R(x);y=R(y);dither(c,x-7,y-1,15,2,P.ink,.5,0,0);                // bayangan kontak
+  if((o.arah??1)>=0)c.drawImage(s.c,x-s.OX,y-s.OY);else{c.save();c.translate(x,0);c.scale(-1,1);c.drawImage(s.c,-s.OX,y-s.OY);c.restore();}}
+
+/* == 5. KAMERA ======================================================================= */
+/* titik kamera = sudut kiri-atas layar di koordinat dunia. kunciKam: [[detik,x,y,ease]] → dibulatkan per piksel */
+function kunciKam(t,L){if(t<=L[0][0])return{x:L[0][1],y:L[0][2]};for(let i=1;i<L.length;i++){const[t1,x1,y1,e]=L[i],[t0,x0,y0]=L[i-1];
+  if(t<=t1){const k=(E[e]||E.io)(seg(t,t0,t1));return{x:lerp(x0,x1,k),y:lerp(y0,y1,k)};}}const z=L[L.length-1];return{x:z[1],y:z[2]};}
+function getar(t,kuat){if(kuat<=0)return{x:0,y:0};const k=langkah(t,20);return{x:R((hash(k*3.1)-.5)*2*kuat),y:R((hash(k*7.7+1)-.5)*2*kuat)};}
+
+/* == 6. LEVEL 1 · PERMUKAAN (lereng, siang) ==========================================
+   Paralaks 5 lapis: langit .0 · awan .08 · gunung jauh .15 · gunung api .35 · bukit .6 · tanah & benda 1. */
+const TANAH1=300;                                       // y permukaan tanah di layar level 1
+const[L1langit,l1x]=kan(LW,LH);
+(function(){const st=[[0,P.langit1],[150,P.langit2],[260,P.langit3]];
+  lukis(l1x,LW,LH,(x,y)=>{let col=st[0][1];for(let i=1;i<st.length;i++){const a=st[i][0];if(y>=a-12&&y<a+12){if(bay(x,y)<(y-(a-12))/24)col=st[i][1];}else if(y>=a+12)col=st[i][1];}return col;});})();
+const[L1jauh,ljx]=kan(540,140);
+(function(){lukis(ljx,540,140,(x,y)=>{const h=R(50+22*Math.abs(Math.sin(x*.021+1))+12*Math.abs(Math.sin(x*.067))+5*Math.sin(x*.19));
+  if(y<140-h)return null;return (y<140-h+3&&bay(x,y)<.6)?P.langit3:(bay(x,y)<(y-(140-h))/140*.9?P.langit1:P.langit2);});})();
+/* gunung api tampak luar (kerucut + kawah), dibuat sekali; asap/cahaya kawah digambar per frame */
+const GA={w:300,h:150,puncak:22};
+const[L1gunung,lgx]=kan(GA.w,GA.h);
+(function(){const cx=GA.w/2;lukis(lgx,GA.w,GA.h,(x,y)=>{const k=y/GA.h,hw=GA.puncak+(GA.w/2-GA.puncak)*Math.pow(k,.85);
+  if(x<R(cx-hw)||x>=R(cx+hw))return null;{const u=(x-(cx-hw))/(2*hw);let col=u<.35?(bay(x,y)<(.35-u)*2.4?P.batu3:P.batu2):u>.7?(bay(x,y)<(u-.7)*3?P.batu1:P.batu2):P.batu2;
+    const alur=Math.sin(x*.35+y*.05)*Math.sin(x*.09)>.82&&y>18;if(alur)col=u<.5?P.batu1:P.malam;
+    if(y>GA.h-40&&bay(x,y)<(y-(GA.h-40))/60)col=y%7<3?P.hijau1:col;
+    return col;}});
+  lgx.fillStyle=P.malam;lgx.fillRect(cx-GA.puncak+3,0,GA.puncak*2-6,3);garisTepi(lgx,GA.w,GA.h);})();
+const[L1bukit,lbx]=kan(540,90);
+(function(){lukis(lbx,540,90,(x,y)=>{const h=R(34+16*Math.sin(x*.023)+9*Math.sin(x*.071+2));const d=y-(90-h);if(d<0)return null;
+  return d<2?P.hijau2:(bay(x,y)<.25&&d<8?P.hijau2:(hash(x*.7+y*.3)<.03?P.batu1:P.hijau1));});garisTepi(lbx,540,90);})();
+/* tanah ubin: rumput 5 px + bata 16×16 bergaris tinta, diulang tiap 32 px */
+const[L1tanah,ltx]=kan(LW+64,LH-TANAH1);
+(function(){const w=LW+64,h=LH-TANAH1;lukis(ltx,w,h,(x,y)=>{let col;
+  if(y<5)col=y<2?P.hijau2:(bay(x,y)<.5?P.hijau2:P.hijau1);
+  else{const by=(y-5)%16,bx=(x+((Math.floor((y-5)/16)%2)*8))%16;col=by===0||bx===0?P.batu2:(by<3&&bx<4?P.batu4:(bay(x,y)<.18+(y/h)*.5?P.batu2:P.batu3));
+    if(y>5&&y<9&&hash(x*1.3)<.25)col=P.hijau1;}
+  return col;});})();
+/* awan pixel */
+function awan(c,x,y,s){x=R(x);y=R(y);const b=[[0,6,10*s,4],[3,3,7*s,4],[6*s,1,6*s,6],[2,8,12*s,3]];b.forEach(([dx,dy,w,h])=>kotak(c,x+dx,y+dy,w,h,P.krem));
+  kotak(c,x+2,y+10,12*s,1,P.langit3);}
+/* blok emas berbintang (pengganti blok misteri; desain sendiri) */
+function blokBintang(c,x,y,kosong){x=R(x);y=R(y);kotak(c,x,y,16,16,P.ink);kotak(c,x+1,y+1,14,14,kosong?P.batu3:P.emas);kotak(c,x+1,y+1,14,1,kosong?P.batu4:P.krem);kotak(c,x+14,y+1,1,14,kosong?P.batu2:P.jingga);
+  if(!kosong){const s=[[7,4],[6,6],[7,6],[8,6],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[6,8],[7,8],[8,8],[5,10],[6,9],[9,9],[10,10],[7,9],[8,9]];s.forEach(([a,b])=>kotak(c,x+a,y+b,1,1,P.jingga));}}
+function koin(c,x,y,t,i){const ph=langkah(t,8)+i,w=[6,4,2,4][ph%4];x=R(x);y=R(y);kotak(c,x-w/2|0,y,w,8,P.ink);kotak(c,(x-w/2|0)+1,y+1,Math.max(1,w-2),6,P.emas);if(w>2)kotak(c,(x-w/2|0)+1,y+1,1,3,P.krem);}
+
+/* == 7. LEVEL 2 · PENAMPANG GUNUNG API (dunia potong-lintang, vertikal) ==============
+   Koordinat dunia DW: x 0..270, y -300..1020. Tanah luar y 300. Kerucut berpuncak di kawah y 135.
+   Gua tempat avatar memanjat di kiri, dapur magma di tengah-kanan, pipa magma naik ke kawah. */
+const DW={oy:300,h:1320,tanah:300,kawah:135,cx:150,kawahLebar:22,kakiLebar:125,
+  dapur:{x:166,y:652,rx:62,ry:34},pipa:{x0:144,x1:156,atas:146,bawah:622},leleh:846,
+  gua:[[34,92,296,828],[62,92,206,296]],tebing:[0,30,206]};
+const lerengX=y=>DW.cx-(DW.kawahLebar+(y-DW.kawah)*(DW.kakiLebar-DW.kawahLebar)/(DW.tanah-DW.kawah)); // sisi kiri kerucut
+const lerengXk=y=>2*DW.cx-lerengX(y);
+const pipaGoyang=y=>R(2*Math.sin(y*.03));
+const LEDGE=[[34,82,812],[34,66,752],[58,90,692],[34,66,636],[58,90,580],[34,66,524],[58,90,468],[34,66,412],[58,90,356],[34,66,300],[62,92,244]];
+function wilayah(x,y){                        // 'langit' | 'kerucut' | 'tanah' | 'gua' | 'pipa' | 'dapur' | 'tebing'
+  const T=DW.tebing;if(x>=T[0]&&x<T[1]&&y>=T[2]&&y<DW.tanah)return 'tebing';
+  for(const[a,b,c,d]of DW.gua)if(x>=a&&x<b&&y>=c&&y<d&&(y>=DW.tanah||x>=lerengX(y)))return 'gua';
+  const D=DW.dapur,qx=(x-D.x)/D.rx,qy=(y-D.y)/D.ry;if(qx*qx+qy*qy<1)return 'dapur';
+  const g=pipaGoyang(y);if(y>=DW.pipa.atas&&y<DW.pipa.bawah&&x>=DW.pipa.x0+g&&x<DW.pipa.x1+g)return 'pipa';
+  if(y<DW.tanah){if(y>=DW.kawah&&x>=lerengX(y)&&x<lerengXk(y))return 'kerucut';return 'langit';}
+  return 'tanah';}
+function warnaDunia(x,y,w){
+  if(w==='langit'){const st=[[-300,P.langit1],[-60,P.langit2],[170,P.langit3]];let col=st[0][1];for(let i=1;i<st.length;i++){const a=st[i][0];if(y>=a-14&&y<a+14){if(bay(x,y)<(y-(a-14))/28)col=st[i][1];}else if(y>=a+14)col=st[i][1];}
+    const gj=R(DW.tanah-34-16*Math.abs(Math.sin(x*.03+.5))-8*Math.abs(Math.sin(x*.09)));if(y>=gj)col=(y<gj+2&&bay(x,y)<.6)?P.langit3:P.langit2;return col;}
+  if(w==='gua'){return bay(x,y)<.22+.1*Math.sin(x*.4+y*.2)?P.batu1:P.malam;}
+  if(w==='pipa'||w==='dapur')return bay(x,y)<.15?P.batu1:P.malam;
+  if(w==='tebing'){const u=x/30;return y<DW.tebing[2]+3?(y<DW.tebing[2]+1?P.hijau2:P.hijau1):(u<.3&&bay(x,y)<.5?P.batu4:(u>.75?P.batu2:P.batu3));}
+  if(w==='kerucut'){const d=(y-DW.kawah)+Math.abs(x-DW.cx)*.62;const lap=Math.floor(d/9)%3;const tepiL=x-lerengX(y),tepiK=lerengXk(y)-x;
+    let col=[P.batu3,P.batu2,P.batu2][lap];if(bay(x,y)<.35&&(d%9)<1.2)col=P.batu1;if(tepiL<3)col=P.batu4;if(tepiK<3)col=P.batu1;
+    if(hash(x*3.7+y*1.3)<.012)col=P.batu4;return col;}
+  // tanah: strata bergelombang, makin dalam makin gelap & hangat
+  const d=y-DW.tanah;if(d<3)return d<1?P.hijau2:P.hijau1;
+  const TB=38,gel=7*Math.sin(x*.045+Math.floor(d/TB)*1.7)+3*Math.sin(x*.13+d*.01);const v=d+gel,lap=Math.floor(v/TB),sisa=v-lap*TB;
+  const urut=[P.batu4,P.batu3,P.batu4,P.batu3,P.batu2,P.batu3,P.batu2,P.batu3,P.batu2,P.batu1,P.batu2,P.batu1,P.batu2,P.batu1,P.batu1];
+  const iL=clamp(lap,0,urut.length-1),gelap=[P.batu4,P.batu3,P.batu2,P.batu1,P.malam];const turun=c=>gelap[Math.min(4,gelap.indexOf(c)+1)];
+  let col=urut[iL];if(sisa<1.2)col=turun(turun(col));else if(sisa>TB*.55&&bay(x,y)<(sisa-TB*.55)/(TB*.45)*.7)col=turun(col);
+  else if(sisa<4&&bay(x,y)<.5)col=gelap[Math.max(0,gelap.indexOf(col)-1)];
+  if(hash(x*.31+y*.77)<.006)col=P.ink;
+  if(y>DW.leleh-110&&bay(x,y)<(y-(DW.leleh-110))/170)col=P.marun;
+  return col;}
+const[DUNIA,dwx]=kan(LW,DW.h);                 // lapis statis dunia (langit cerah)
+const[DUNIAgelap,dgx]=kan(LW,DW.h);            // versi langit abu-abu setelah letusan (dicampur dengan dither)
+(function(){const WIL=[];for(let y=0;y<DW.h;y++){WIL[y]=[];for(let x=0;x<LW;x++)WIL[y][x]=wilayah(x,y-DW.oy);}
+  const padat=w=>w==='tanah'||w==='kerucut'||w==='tebing';const WARNA=[];
+  lukis(dwx,LW,DW.h,(x,y)=>{const wy=y-DW.oy,w=WIL[y][x];let col=warnaDunia(x,wy,w);
+    if(padat(w)){const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>(WIL[y+b]||[])[x+a]).filter(Boolean);
+      if(nb.some(n=>!padat(n)))col=P.ink;else if(w==='tanah'&&!padat((WIL[y-2]||[])[x]||'tanah'))col=P.batu4;}
+    return WARNA[y*LW+x]=col;});
+  lukis(dgx,LW,DW.h,(x,y)=>{const wy=y-DW.oy,w=WIL[y][x];if(w!=='langit')return WARNA[y*LW+x];const k=clamp((wy+300)/600);let cg=bay(x,y)<k*.7?P.batu3:P.batu2;if(wy>=DW.tanah-50&&bay(x,y)<.5)cg=P.batu2;return cg;});
+  // pijakan bata batu (platform)
+  [dwx,dgx].forEach(c=>LEDGE.forEach(([a,b,y])=>{const yy=y+DW.oy;kotak(c,a,yy,b-a,7,P.ink);for(let x=a+1;x<b-1;x++)for(let j=1;j<6;j++){const bx=(x+(j>3?4:0))%8;c.fillStyle=j===1?P.krem:(bx===0||j===4?P.batu2:(bay(x,j)<.25?P.batu3:P.batu4));c.fillRect(x,yy+j,1,1);}}));
+  // batu kecil & kristal di dinding gua
+  const r=rng(31);for(let i=0;i<110;i++){const x=R(r()*LW),y=R(310+r()*520),rx=2+R(r()*3),ry=1+R(r()*2);let ok=true;
+    for(let yy=-ry-1;yy<=ry+1&&ok;yy++)for(let xx=-rx-1;xx<=rx+1;xx++)if((WIL[y+yy+DW.oy]||[])[x+xx]!=='tanah'){ok=false;break;}if(!ok)continue;
+    const muda=y<520?P.batu4:P.batu3;[dwx,dgx].forEach(c=>{for(let yy=-ry;yy<=ry;yy++)for(let xx=-rx;xx<=rx;xx++){const q=(xx/rx)**2+(yy/ry)**2;if(q>1.1)continue;
+      c.fillStyle=q>.6&&(xx>0||yy>0)?P.ink:(xx<0&&yy<0&&q<.5?P.krem:muda);if(xx<0&&yy<0&&q<.5&&y>=520)c.fillStyle=P.batu4;c.fillRect(x+xx,y+yy+DW.oy,1,1);}});}
+})();
+/* tingkat magma (0..1) di dapur, permukaan magma di pipa (y), tekanan (0..1) dihitung di SCENE dari WAKTU */
+function warnaMagma(x,y,dalam,t){const v=dalam+.18*Math.sin(x*.21+t*3.1+y*.13)+.12*Math.sin(x*.07-t*2+y*.31);
+  return v<.08?P.emas:v<.3?P.jingga:v<.62?P.merah:P.marun;}
+/* zona leleh di dasar: batu → magma, cahaya berdenyut */
+function gambarLeleh(c,cam,t){const y0=Math.max(DW.leleh-12,cam.y),y1=Math.min(DW.h-DW.oy,cam.y+LH);for(let wy=R(y0);wy<y1;wy++){const sy=wy-cam.y;
+  for(let x=0;x<LW;x++){const top=DW.leleh+R(4*Math.sin(x*.09+t*1.4)+3*Math.sin(x*.23-t*2.2));if(wy<top)continue;const d=(wy-top)/90;
+    pset(x,sy,warnaMagma(x,wy,clamp(d*.9+.1),t));}}plFlush(c);}
+/* batu yang meleleh: blok di tepi zona leleh berganti warna lalu menetes */
+const BLOKLELEH=[[104,836],[128,834],[152,838],[178,835],[204,837],[226,836],[118,826],[192,826]];
+function gambarBatuLeleh(c,cam,t,mulai){BLOKLELEH.forEach(([x,y],i)=>{const k=seg(t,mulai+i*.18,mulai+1.6+i*.18);if(k>=1)return;const sy=y-cam.y,tinggi=R(8*(1-k*k));
+  if(tinggi<=0)return;const col=k<.25?P.batu3:k<.5?P.marun:k<.75?P.merah:P.jingga;kotak(c,x-1,sy+8-tinggi-1,10,tinggi+1,P.ink);kotak(c,x,sy+8-tinggi,8,tinggi,col);kotak(c,x,sy+8-tinggi,8,1,k<.25?P.batu4:P.emas);
+  if(k>.35){const dt=(t*1.6+i*.37)%1;kotak(c,x+3,sy+8+R(dt*10),2,2,P.jingga);}});}
+function gambarDapur(c,cam,t,isi,gas){const D=DW.dapur;const ly=D.y+D.ry-isi*2*D.ry;
+  for(let y=R(D.y-D.ry);y<=R(D.y+D.ry);y++){const sy=y-cam.y;if(sy<-2||sy>LH)continue;const hw=D.rx*Math.sqrt(Math.max(0,1-((y-D.y)/D.ry)**2));
+    for(let x=R(D.x-hw)+1;x<R(D.x+hw)-1;x++){const muka=ly+R(1.5*Math.sin(x*.2+t*4));if(y<muka)continue;pset(x,sy,warnaMagma(x,y,clamp((y-muka)/(D.ry*1.3)),t));}}plFlush(c);
+  if(isi>.05)for(let x=R(D.x-D.rx*.9);x<R(D.x+D.rx*.9);x++){const muka=ly+R(1.5*Math.sin(x*.2+t*4));if(bay(x,muka)<.6){c.fillStyle=P.emas;c.fillRect(x,muka-cam.y,1,1);}}
+  if(gas>0){const r=rng(77);for(let i=0;i<46;i++){const gx=D.x+(r()*2-1)*D.rx*.8,gy=D.y+(r()*2-1)*D.ry*.7,ph=r()*6;const x=R(gx+2*Math.sin(t*1.3+ph)),y=R(gy-((t*6+ph*9)%14));
+    const hw=D.rx*Math.sqrt(Math.max(0,1-((y-D.y)/D.ry)**2));if(y<ly+2||Math.abs(x-D.x)>hw-2||r()>gas+.1)continue;const sz=gas>.8&&i%3===0?2:1;kotak(c,x,y-cam.y,sz,sz,P.krem);}}}
+/* magma naik di pipa: permukaan y = muka; gelembung membesar makin dekat permukaan bumi */
+function gambarPipa(c,cam,t,muka){if(muka>=DW.pipa.bawah)return;for(let y=R(muka);y<DW.pipa.bawah;y++){const sy=y-cam.y;if(sy<-1||sy>LH)continue;const g=pipaGoyang(y);
+  for(let x=DW.pipa.x0+g;x<DW.pipa.x1+g;x++)pset(x,sy,warnaMagma(x,y,clamp((y-muka)/120+.05),t));}plFlush(c);
+  for(let i=0;i<22;i++){const ph=hash(i*9.1),y=muka+((ph*460+t*38)%(DW.pipa.bawah-muka+1));const sy=y-cam.y;if(sy<-6||sy>LH)continue;
+    const dekat=1-clamp((y-DW.kawah)/(DW.pipa.bawah-DW.kawah));const r=.6+dekat*3.2;const x=DW.pipa.x0+6+pipaGoyang(y)+R(2*Math.sin(t*2+i));
+    if(r<1.2)kotak(c,x,R(sy),1,1,P.krem);else{bulat(c,x,sy,r,P.krem);bulat(c,x,sy,r-1,P.jingga);kotak(c,x-R(r/2),R(sy-r/2),1,1,P.krem);}}}
+/* cahaya magma di batu sekitar (dither jingga/merah) */
+function cahaya(c,cam,cx,cy,rx,ry,kuat,col){if(kuat<=0)return;const x0=R(cx-rx),x1=R(cx+rx),y0=Math.max(R(cy-ry),R(cam.y)),y1=Math.min(R(cy+ry),R(cam.y+LH));c.fillStyle=col;
+  for(let y=y0;y<y1;y++)for(let x=Math.max(0,x0);x<Math.min(LW,x1);x++){const q=((x-cx)/rx)**2+((y-cy)/ry)**2;if(q<1&&bay(x,y)<(1-q)*kuat)pset(x,y-cam.y,col);}plFlush(c);}
+/* retakan bercahaya di kawah: cabang dibuat sekali, terbuka bertahap */
+const RETAK=(function(){const r=rng(19),out=[];function cab(x,y,a,n,d){let px=x,py=y;for(let i=0;i<n;i++){a+=(r()-.5)*.9;const nx=px+Math.cos(a)*3,ny=py+Math.sin(a)*3;out.push([px,py,nx,ny,d+i]);px=nx;py=ny;
+  if(r()<.18&&d+i<14)cab(px,py,a+(r()<.5?-1:1)*.9,R(n*.5),d+i);}}
+  cab(150,150,-PI/2,6,0);cab(150,152,-PI/2-1,9,0);cab(150,152,-PI/2+1,9,0);cab(146,160,PI+.4,10,2);cab(156,160,-.4,10,2);cab(150,140,-PI/2-.3,5,4);return out;})();
+function gambarRetak(c,cam,k,t){const n=R(k*RETAK.length);for(let i=0;i<n;i++){const[a,b,cc,d]=RETAK[i];garis(c,a,b-cam.y,cc,d-cam.y,(i+langkah(t,10))%5===0?P.emas:P.jingga);}}
+/* sumbat batu di kawah */
+function gambarSumbat(c,cam,t,goyang){const gx=goyang?R(Math.sin(langkah(t,24)*2.1)*goyang):0;const y=DW.pipa.atas-6-cam.y;
+  kotak(c,DW.cx-15+gx,y,30,13,P.ink);for(let i=0;i<3;i++)kotak(c,DW.cx-14+gx+i*10,y+1,9,11,i%2?P.batu3:P.batu4);kotak(c,DW.cx-14+gx,y+1,28,1,P.krem);}
+
+/* == 8. PARTIKEL ===================================================================== */
+const BARA=Array.from({length:44},(_,i)=>({x:hash(i*3.3)*LW,v:12+hash(i*5.1)*22,ph:hash(i*7.9),w:hash(i*2.2)}));
+function gambarBara(c,cam,t,yBawah,tinggi,kuat){BARA.forEach((b,i)=>{if(b.w>kuat)return;const k=(t*b.v/tinggi+b.ph)%1,y=yBawah-k*tinggi,x=b.x+6*Math.sin(t*2+i);const sy=y-cam.y;
+  if(sy<0||sy>LH)return;kotak(c,x,sy,1,1,k<.5?P.emas:k<.8?P.jingga:P.merah);});}
+function debu(c,x,y,t,t0){const k=seg(t,t0,t0+.45);if(k<=0||k>=1)return;for(let i=-3;i<=3;i++){if(!i)continue;const dx=i*(3+k*9),dy=-k*6+k*k*7;kotak(c,x+dx,y+dy-1,k<.6?2:1,k<.6?2:1,k<.5?P.krem:P.batu4);}}
+/* kepulan asap pixel: bulat 3 nada (terang kiri-atas) + tepi dither */
+function kepul(c,x,y,r,o={}){const g=o.gelap;bulat(c,x,y,r+1,P.ink,.5,0,0);bulat(c,x,y,r,g?P.batu1:P.batu3);bulat(c,x-r*.25,y-r*.25,r*.72,g?P.batu2:P.batu4);
+  if(r>3)bulat(c,x-r*.4,y-r*.42,r*.32,g?P.batu3:P.krem,.7,0,0);}
+/* serpihan sumbat & bom lava: lintasan balistik dari t0 */
+const SERPIH=Array.from({length:16},(_,i)=>({vx:(hash(i*4.4)-.5)*150,vy:-150-hash(i*6.6)*120,s:2+R(hash(i*8.8)*4),col:i%3?P.batu4:P.batu3}));
+const BOM=Array.from({length:40},(_,i)=>({t0:hash(i*1.7)*4.6,vx:(hash(i*2.9)-.5)*110,vy:-120-hash(i*3.7)*110}));
+
+/* lapis depan (paralaks 1,35): taji batu gelap di tepi layar saat kamera di bawah tanah → kedalaman */
+const TAJI=Array.from({length:22},(_,i)=>({kiri:i%2===0,wy:-80+i*66+hash(i*2.7)*30,w:8+R(hash(i*4.1)*14),h:26+R(hash(i*6.3)*40)}));
+function gambarTaji(c,cam){TAJI.forEach(q=>{const sy=R(q.wy-cam.y*1.35);if(sy<-q.h||sy>LH)return;if(sy+cam.y<DW.tanah+30)return;
+  for(let j=0;j<q.h;j++){const k=1-Math.abs(j-q.h/2)/(q.h/2),w=R(q.w*Math.pow(k,.7)+(j%5===0?1:0));if(w<=0)continue;const x0=q.kiri?0:LW-w;
+    kotak(c,x0,sy+j,w,1,P.ink);if(w>2)kotak(c,q.kiri?w-2:LW-w+1,sy+j,1,1,j<q.h/2?P.batu1:P.malam);}});}
+/* == 9. HUD & UI ===================================================================== */
+const HUD={skor:0,koin:0,hp:3,level:'1-1'};
+function hati(c,x,y,penuh){const s=['.##.##.','#######','#######','.#####.','..###..','...#...'];s.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='#')kotak(c,x+i,y+j,1,1,penuh?P.merah:P.batu2);}));
+  if(penuh){kotak(c,x+1,y+1,1,1,P.krem);}}
+function gambarHUD(c,t,a=1){if(a<=0)return;const y=ZA.atas+2;
+  for(let i=0;i<3;i++){hati(c,ZA.kiri+i*9+1,y+1,i<HUD.hp);}
+  koin(c,ZA.kiri+36,y,0,0);tulis(c,'x'+String(HUD.koin).padStart(2,'0'),ZA.kiri+42,y,P.krem,8,F.besar);
+  tulis(c,HUD.level,ZA.kiri+84,y,P.emas,8,F.besar);
+  const sk=String(HUD.skor).padStart(6,'0');tulis(c,sk,ZA.kanan-lebar(sk,8,F.besar),y,P.krem,8,F.besar);}
+/* kotak UI 8-bit: isi gelap, tepi krem + tinta */
+function kotakUI(c,x,y,w,h,isi=P.malam,tepi=P.krem){x=R(x);y=R(y);kotak(c,x-1,y-1,w+2,h+2,P.ink);kotak(c,x,y,w,h,tepi);kotak(c,x+1,y+1,w-2,h-2,P.ink);kotak(c,x+2,y+2,w-4,h-4,isi);
+  dither(c,x+2,y+2,w-4,3,P.batu1,.35);}
+function termometer(c,x,y,suhu,maks,t){kotakUI(c,x,y,112,38);kotak(c,x+7,y+5,5,22,P.krem);kotak(c,x+8,y+6,3,21,P.malam);const k=suhu/maks;kotak(c,x+8,y+27-R(20*k),3,R(20*k),P.merah);
+  bulat(c,x+9,y+30,4,P.krem);bulat(c,x+9,y+30,3,P.merah);kotak(c,x+8,y+28,1,1,P.krem);tulis(c,'SUHU',x+20,y+6,P.batu4,8,F.besar,{tepi:false});
+  const s=String(R(suhu));tulis(c,s,x+20,y+17,k>=1&&langkah(t,6)%2?P.emas:P.jingga,16,F.besar,{tepi:false});tulis(c,'°C',x+20+lebar(s,16,F.besar)+2,y+17,P.krem,8,F.besar,{tepi:false});}
+function barTekanan(c,x,y,k,t){kotakUI(c,x,y,112,24);tulis(c,'TEKANAN',x+6,y+5,P.krem,8,F.besar,{tepi:false});const n=R(k*12),max=k>=.999;
+  for(let i=0;i<12;i++){const col=i<n?(i<5?P.emas:i<9?P.jingga:P.merah):P.batu1;kotak(c,x+6+i*8+1,y+15,6,5,(max&&langkah(t,8)%2)?P.krem:col);}
+  if(max&&langkah(t,4)%2)tulis(c,'MAX!',x+70,y+5,P.merah,8,F.besar,{tepi:false});}
+/* jendela item (contoh: botol soda berdesis) */
+function jendelaItem(c,x,y,t,judul){kotakUI(c,x,y,60,62);tulis(c,judul,x+30,y+5,P.emas,8,F.besar,{tengah:true,tepi:false});
+  const bx=x+24,by=y+18;kotak(c,bx+4,by,4,4,P.merah);kotak(c,bx+3,by+4,6,3,P.langit3);kotak(c,bx,by+7,12,28,P.langit3);kotak(c,bx+1,by+8,10,26,P.langit2);kotak(c,bx+1,by+16,10,8,P.merah);
+  kotak(c,bx+1,by+8,2,26,P.langit3);kotak(c,bx+2,by+18,8,1,P.krem);
+  for(let i=0;i<7;i++){const k=(t*.9+i/7)%1;kotak(c,bx+3+R(hash(i)*6),by+32-R(k*24),1,1,P.krem);}
+  for(let i=0;i<4;i++){const k=(t*1.6+i/4)%1;kotak(c,bx+5+R(Math.sin(i*2)*6),by-2-R(k*10),1,1,P.krem);}}
+/* label pixel: teks bertepi + garis putus-putus + titik berkedip menunjuk benda (koordinat layar kecil) */
+function labelPx(c,t,teks,tx,ty,x,y,a,b,warna=P.emas){if(t<a||t>b)return;const k=seg(t,a,a+.35);const lx=R(lerp(tx,x,k)),ly=R(lerp(ty+8,y,k));
+  garis(c,tx,ty+8,lx,ly,P.krem,3);if(k>=1){const on=langkah(t,6)%2;kotak(c,x-1,y-1,3,3,P.ink);kotak(c,x,y,on?2:1,on?2:1,warna);}
+  if(t>a+.15)tulis(c,teks,tx-lebar(teks,16,F.besar)/2,ty-8,warna,16,F.besar,{bayang:2});}
+/* teks besar (judul, DUARR!, LEVEL CLEAR) dengan tepi + bayangan keras 2 px */
+function teksBesar(c,s,cx,y,col,size,o={}){tulis(c,s,cx,y,col,size,F.besar,{tengah:true,bayang:o.bayang??2,warnaBayang:o.warnaBayang||P.ink});}
+/* kartu LEVEL (layar hitam di antara wipe) */
+function kartuLevel(c,t,judul,sub){kotak(c,0,0,LW,LH,P.ink);const mx=(ZA.kiri+ZA.kanan)/2;teksBesar(c,judul,mx,190,P.emas,16);tulis(c,sub,mx,214,P.krem,16,F.teks,{tengah:true,tebal:700});
+  avatar(c,mx-18,262,{pose:'diri',f:langkah(t,4)%2,eks:'yakin',t});tulis(c,'x 3',mx-4,246,P.krem,8,F.besar,{tepi:false});}
+/* wipe pixel: blok 15×16 menutup (k 0→1) diagonal dari kanan-atas, urutan acak berbenih */
+function wipe(c,k,warna=P.ink){if(k<=0)return;if(k>=1){kotak(c,0,0,LW,LH,warna);return;}const bw=15,bh=16,nx=LW/bw,ny=LH/bh;c.fillStyle=warna;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const urut=((nx-1-i)/nx+j/ny)/2*.75+hash(i*13+j*7)*.25;if(urut<k)c.fillRect(i*bw,j*bh,bw,bh);}}
+/* pita level kecil yang meluncur masuk per 8 px */
+function pita(c,t,a,b,teks,col=P.emas,y=ZA.atas+46){if(t<a||t>b)return;const w=lebar(teks,8,F.besar)+16,tengah=(ZA.kiri+ZA.kanan)/2-w/2;
+  const masuk=E.out(seg(t,a,a+.3)),keluar=E.in(seg(t,b-.3,b));const x=Math.floor(lerp(lerp(LW,tengah,masuk),-w-4,keluar)/4)*4;
+  kotakUI(c,x,y,w,16,P.marun,col);tulis(c,teks,x+8,y+5,(col===P.emas||langkah(t,4)%2)?P.emas:P.krem,8,F.besar,{tepi:false});}
+
+/* == 10. KOTAK DIALOG (subtitle) =====================================================
+   Kotak bawah di zona aman, tab nama "PIKO", kata diketik per huruf saat diucapkan, kata kunci emas, panah ▼ berkedip. */
+const DLG={x:ZA.kiri,w:ZA.kanan-ZA.kiri,h:56,ukuran:16,tinggiBaris:19,pad:9,nama:'PIKO'};DLG.y=ZA.bawah-DLG.h;
+const KUNCI=['magma','lava','gas','soda','gelembung','gelembung,','tekanannya','retak','duarr','seribu','dua','ratus','derajat','dapur','meleleh','ringan','meletus'];
+const norm=w=>String(w).toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+let FRASA=null;
+/* frasa: kalimat dipecah per klausa (tanda baca), klausa dikemas ke kotak 2 baris; kalimat baru = kotak baru */
+function tata(ws){const maksW=DLG.w-DLG.pad*2-4,sp=lebar(' ',DLG.ukuran,F.teks);let x=0,baris=0;const out=[];
+  for(const k of ws){const w=lebar(k.w,DLG.ukuran,F.teks);if(x>0&&x+w>maksW){baris++;x=0;}if(baris>1)return null;out.push({...k,x,baris,lb:w});x+=w+sp;}return out;}
+function siapDialog(kata){FRASA=[];const klausa=[];let cur=[];
+  kata.forEach((k,i)=>{cur.push(k);const nx=kata[i+1];if(/[.,!?;…]$/.test(k.w)||!nx||nx.t0-k.t1>.5){klausa.push(cur);cur=[];}});
+  let isi=[];const tutup=()=>{if(isi.length)FRASA.push({kata:tata(isi)});isi=[];};
+  klausa.forEach(kl=>{const akhirKal=isi.length&&/[.!?…]$/.test(isi[isi.length-1].w);
+    if(!akhirKal&&tata(isi.concat(kl))){isi=isi.concat(kl);return;}tutup();
+    if(tata(kl)){isi=kl.slice();return;}
+    const pjg=ws=>ws.map(k=>k.w).join(' ').length;let bag=kl.slice();     // klausa terlalu panjang: belah seimbang
+    while(!tata(bag)){let terbaik=-1,skor=1e9;for(let i=1;i<bag.length;i++){const a=bag.slice(0,i),b=bag.slice(i);if(!tata(a))break;const sk=tata(b)?Math.abs(pjg(a)-pjg(b)):500-pjg(a);if(sk<skor){skor=sk;terbaik=i;}}
+      if(terbaik<0)terbaik=1;FRASA.push({kata:tata(bag.slice(0,terbaik))});bag=bag.slice(terbaik);}isi=bag;});tutup();
+  FRASA.forEach(f=>{f.a=f.kata[0].t0-.08;});FRASA.forEach((f,i)=>{const nx=FRASA[i+1];f.b=nx?nx.a:f.kata[f.kata.length-1].t1+.6;});}
+function gambarDialog(c,t,kata,akhirDialog){if(!kata||!kata.length)return;if(!FRASA)siapDialog(kata);const f=FRASA.find(f=>t>=f.a&&t<f.b);
+  const x=DLG.x,y=DLG.y,w=DLG.w,h=DLG.h;const muncul=seg(t,FRASA[0].a-.25,FRASA[0].a);if(muncul<=0||t>akhirDialog)return;
+  const hh=R(h*Math.min(1,muncul*1.4));kotakUI(c,x,y+h-hh,w,hh);if(hh<h)return;
+  kotakUI(c,x+4,y-10,lebar(DLG.nama,8,F.besar)+22,13,P.marun,P.emas);avatarMini(c,x+8,y-8,t);tulis(c,DLG.nama,x+18,y-7,P.emas,8,F.besar,{tepi:false});
+  if(!f)return;let selesai=true;
+  f.kata.forEach(k=>{if(t<k.t0-.02){selesai=false;return;}const n=clamp((t-k.t0+.02)/Math.max(.08,(k.t1-k.t0)*.7));const s=k.w.slice(0,Math.max(1,Math.ceil(n*k.w.length)));
+    const kunci=KUNCI.includes(norm(k.w));tulis(c,s,x+DLG.pad+4+k.x,y+DLG.pad+k.baris*DLG.tinggiBaris,kunci?P.emas:P.krem,DLG.ukuran,F.teks,{tepi:false,bayang:1,warnaBayang:P.ink});});
+  if(selesai&&langkah(t,3)%2){const ax=x+w-12,ay=y+h-10;kotak(c,ax,ay,5,1,P.emas);kotak(c,ax+1,ay+1,3,1,P.emas);kotak(c,ax+2,ay+2,1,1,P.emas);}}
+function avatarMini(c,x,y,t){kotak(c,x,y,8,8,P.ink);kotak(c,x+1,y+3,6,4,P.kulit);kotak(c,x+1,y+1,6,2,P.merah);const kd=(t%2.7)<.1;kotak(c,x+3,y+4,1,kd?1:2,P.ink);kotak(c,x+5,y+4,1,kd?1:2,P.ink);}
+
+/* == 11. SCENE ======================================================================= */
+/* Semua detik penting di sini (diturunkan dari waktu kata VO; VO mulai di 0,35 dtk). */
+const WAKTU={dur:29.6,
+  rumble:1.95,kaget1:2.2,ajak:2.62,retakTanah:3.0,jatuh:3.3,wipeTutup:3.5,kartu:3.92,wipeBuka:4.4,
+  mendarat:5.9,lelehMulai:5.6,suhu:7.3,suhuPenuh:9.3,
+  ringan:10.05,dapurPenuh:14.6,dapurLabel:14.75,
+  gas:15.6,soda:16.95,naik:17.85,gelembung:20.1,tekanan:20.5,tekananMax:22.4,
+  retak:22.55,lari:22.6,lompatTebing:23.3,duarr:24.84,lava:25.7,labelLava:27.4,menang:28.2,akhirDialog:28.25};
+/* contoh waktu kata (dari VO contoh; dipakai bila kata.js belum ada) */
+const KATA_CONTOH=[{"w":"Gimana","t0":0.35,"t1":0.714},{"w":"sih","t0":0.786,"t1":0.932},{"w":"gunung","t0":1.005,"t1":1.416},{"w":"api","t0":1.441,"t1":1.659},{"w":"bisa","t0":1.695,"t1":1.877},{"w":"meletus?","t0":1.914,"t1":2.459},{"w":"Yuk,","t0":2.617,"t1":2.835},{"w":"turun","t0":2.98,"t1":3.199},{"w":"ke","t0":3.271,"t1":3.308},{"w":"dalamnya!","t0":3.344,"t1":3.78},{"w":"Jauh","t0":4.047,"t1":4.411},{"w":"di","t0":4.447,"t1":4.484},{"w":"bawah","t0":4.556,"t1":4.702},{"w":"tanah,","t0":4.847,"t1":5.502},{"w":"batu","t0":5.575,"t1":5.866},{"w":"meleleh","t0":5.938,"t1":6.375},{"w":"jadi","t0":6.484,"t1":6.593},{"w":"magma.","t0":6.666,"t1":7.175},{"w":"Panasnya","t0":7.319,"t1":7.756},{"w":"bisa","t0":7.792,"t1":7.974},{"w":"sampai","t0":8.083,"t1":8.265},{"w":"seribu","t0":8.337,"t1":8.774},{"w":"dua","t0":8.847,"t1":8.956},{"w":"ratus","t0":8.992,"t1":9.21},{"w":"derajat!","t0":9.283,"t1":9.937},{"w":"Magma","t0":10.068,"t1":10.432},{"w":"lebih","t0":10.505,"t1":10.65},{"w":"ringan","t0":10.723,"t1":11.014},{"w":"dari","t0":11.062,"t1":11.159},{"w":"batu","t0":11.232,"t1":11.523},{"w":"di","t0":11.559,"t1":11.595},{"w":"sekitarnya,","t0":11.632,"t1":12.614},{"w":"jadi","t0":12.686,"t1":12.977},{"w":"ia","t0":13.123,"t1":13.268},{"w":"naik","t0":13.341,"t1":13.705},{"w":"dan","t0":13.777,"t1":13.923},{"w":"berkumpul","t0":14.032,"t1":14.505},{"w":"di","t0":14.577,"t1":14.65},{"w":"dapur","t0":14.759,"t1":15.014},{"w":"magma.","t0":15.05,"t1":15.523},{"w":"Di","t0":15.633,"t1":15.706},{"w":"dalamnya","t0":15.743,"t1":16.215},{"w":"ada","t0":16.288,"t1":16.506},{"w":"gas,","t0":16.579,"t1":17.088},{"w":"kayak","t0":17.124,"t1":17.306},{"w":"soda.","t0":17.343,"t1":17.806},{"w":"Makin","t0":17.902,"t1":18.121},{"w":"dekat","t0":18.193,"t1":18.412},{"w":"ke","t0":18.448,"t1":18.484},{"w":"permukaan,","t0":18.557,"t1":19.43},{"w":"gasnya","t0":19.502,"t1":19.866},{"w":"jadi","t0":19.975,"t1":20.084},{"w":"gelembung,","t0":20.121,"t1":20.812},{"w":"dan","t0":20.884,"t1":20.957},{"w":"tekanannya","t0":21.03,"t1":21.539},{"w":"naik","t0":21.612,"t1":21.975},{"w":"terus.","t0":22.048,"t1":22.412},{"w":"Batu","t0":22.588,"t1":22.807},{"w":"di","t0":22.843,"t1":22.879},{"w":"atasnya","t0":22.952,"t1":23.316},{"w":"retak...","t0":23.461,"t1":24.188},{"w":"dan,","t0":24.37,"t1":24.77},{"w":"duarr!","t0":24.843,"t1":25.352},{"w":"Magma","t0":25.716,"t1":26.079},{"w":"menyembur","t0":26.188,"t1":26.588},{"w":"keluar","t0":26.661,"t1":27.025},{"w":"jadi","t0":27.17,"t1":27.388},{"w":"lava.","t0":27.461,"t1":28.043}];
+const T_=WAKTU;
+
+/* jalur avatar: [t0,t1,x0,y0,x1,y1,mode,arah,tinggiLompat]  (koordinat dunia level masing-masing) */
+const JALUR1=[[0,.85,40,TANAH1,118,TANAH1,'lari',1],[.85,1.3,118,TANAH1,150,TANAH1,'lompat',1,34],[1.3,2.0,150,TANAH1,196,TANAH1,'lari',1],[2.0,3.3,196,TANAH1,196,TANAH1,'diri',1],
+  [3.3,4.4,196,TANAH1,196,TANAH1+260,'jatuh',1]];
+const JALUR2=(function(){const j=[[4.3,T_.mendarat,62,520,58,812,'jatuh',1],[T_.mendarat,10.3,58,812,62,812,'diri',1],[10.3,10.8,62,812,50,752,'lompat',-1,26],[10.8,11.7,50,752,50,752,'diri',1],
+  [11.7,12.2,50,752,76,692,'lompat',1,26],[12.2,T_.naik,76,692,76,692,'diri',1]];
+  const st=[[50,636],[74,580],[50,524],[74,468],[50,412],[74,356],[50,300],[78,244]];let t=T_.naik,px=76,py=692;
+  st.forEach(([x,y],i)=>{j.push([t,t+.5,px,py,x,y,'lompat',x>px?1:-1,30]);j.push([t+.5,t+.6,x,y,x,y,'diri',x>px?1:-1]);t+=.6;px=x;py=y;});
+  j.push([t,T_.lompatTebing,px,py,62,244,'lari',-1]);j.push([T_.lompatTebing,T_.lompatTebing+.55,62,244,16,206,'lompat',-1,30]);j.push([T_.lompatTebing+.55,99,16,206,16,206,'diri',1]);return j;})();
+function posisi(J,t){let s=J[0];for(const q of J){if(t>=q[0])s=q;}const[t0,t1,x0,y0,x1,y1,mode,arah,h]=s;const k=seg(t,t0,t1);
+  let x=lerp(x0,x1,mode==='lompat'?k:k),y=lerp(y0,y1,mode==='jatuh'?E.in(k):k);if(mode==='lompat')y+=loncat(k,h||20);
+  if(mode==='lompat'&&k>=1)mode='diri';return{x,y,mode,arah,k,mendarat:mode==='diri'?t0:-1};}
+
+/* kamera level 2 (y = atas layar di dunia) */
+const KAM2=[[4.3,0,404,'lin'],[T_.mendarat,0,650,'out'],[9.9,0,654,'io'],[14.6,0,520,'io'],[T_.naik,0,500,'io'],[22.5,0,-56,'lin'],[99,0,-56,'io']];
+
+function frame(t){
+  HUD.level=t<T_.kartu?'1-1':t<T_.naik?'1-2':t<T_.retak?'1-3':'BOS';
+  /* ---------------- LEVEL 1: permukaan ---------------- */
+  if(t<T_.kartu){
+    const av=posisi(JALUR1,t);const camX=R(clamp(av.x-86,0,120)),camY=R(t>T_.jatuh?E.in(seg(t,T_.jatuh,T_.kartu))*70:0);
+    const gt=getar(t,(t>T_.rumble&&t<T_.rumble+.7?1:0)+(t>T_.retakTanah&&t<T_.jatuh+.4?1:0));X.save();X.translate(gt.x,gt.y);const ox=0,oy=-camY;
+    X.drawImage(L1langit,0,0);
+    for(let i=0;i<4;i++)awan(X,((i*97-camX*.08-t*3)%(LW+60)+LW+60)%(LW+60)-40,30+((i*53)%70)+ZA.atas*0+oy*.2,1+(i%2));
+    const jx=-((camX*.15)%270);X.drawImage(L1jauh,R(jx),TANAH1-140-48+oy);X.drawImage(L1jauh,R(jx)+540,TANAH1-140-48+oy);
+    const gx=R(140-camX*.35-GA.w/2+ox),gy=TANAH1-GA.h-12+oy;
+    // cahaya & asap kawah
+    const puncakX=gx+GA.w/2,puncakY=gy;
+    MODE_PL=true;for(let i=0;i<7;i++){const k=((t*.32+i/7)%1),r=3+k*14+(t>T_.rumble&&i===0?6*seg(t,T_.rumble,T_.rumble+.6):0);kepul(X,puncakX+k*26+Math.sin(i+t)*3,puncakY-4-k*90,r);}MODE_PL=false;plFlush(X);
+    X.drawImage(L1gunung,gx,gy);cahaya(X,{y:-gy},GA.w/2+gx,4,22,10,.55+.25*Math.sin(t*5),P.jingga);
+    kotak(X,puncakX-14,puncakY,28,2,P.merah);dither(X,puncakX-16,puncakY+2,32,3,P.jingga,.4+.2*Math.sin(t*6));
+    if(t>T_.rumble)for(let i=0;i<6;i++){const k=seg(t,T_.rumble+i*.08,T_.rumble+.9+i*.08);if(k>0&&k<1){const vx=(hash(i)-.5)*60,vy=-70-hash(i*3)*40;kotak(X,puncakX+vx*k,puncakY+vy*k+90*k*k,2,2,P.jingga);}}
+    const bx=-((camX*.6)%270);X.drawImage(L1bukit,R(bx),TANAH1-90+oy+4);X.drawImage(L1bukit,R(bx)+540,TANAH1-90+oy+4);
+    // tanah + lubang retak
+    const tx=-(camX%32);X.drawImage(L1tanah,R(tx)+ox,TANAH1+oy);
+    const lub={x0:184-camX,x1:216-camX};
+    if(t>T_.retakTanah){const k=seg(t,T_.retakTanah,T_.jatuh);for(let i=0;i<6;i++){garis(X,lub.x0+16+ox,TANAH1+oy,lub.x0+16+(i-2.5)*6*k+ox,TANAH1+oy+R(10+i%3*5)*k,P.ink);}}
+    if(t>T_.jatuh){kotak(X,lub.x0+ox,TANAH1+oy,32,LH,P.ink);dither(X,lub.x0+ox,TANAH1+oy,32,30,P.malam,.6);
+      for(let i=0;i<4;i++){const k=t-T_.jatuh;kotak(X,lub.x0+i*8+ox,TANAH1+oy+R(k*k*300+k*20*i),8,8,P.batu3);kotak(X,lub.x0+i*8+ox,TANAH1+oy+R(k*k*300+k*20*i),8,1,P.hijau2);}}
+    // blok bintang + koin
+    const kena=t>1.08;blokBintang(X,150-camX+ox-8,TANAH1-66+oy-(t>1.08&&t<1.2?3:0),kena);
+    if(kena){const k=seg(t,1.08,1.6);if(k<1){koin(X,150-camX+ox,TANAH1-80+oy-R(Math.sin(k*PI)*26),t,1);tulis(X,'+100',150-camX+ox-12,TANAH1-100+oy-R(k*14),P.krem,8,F.besar);}}
+    HUD.koin=(kena?1:0);HUD.skor=kena?100:0;
+    [168,180,192].forEach((cx,i)=>{const ambil=av.x>=cx-4;if(ambil){HUD.koin++;HUD.skor+=100;const k=seg(t,(cx-150)/66+1.3,(cx-150)/66+1.6);if(k<1)tulis(X,'+100',cx-camX-10+ox,TANAH1-34+oy-R(k*12),P.emas,8,F.besar);}
+      else koin(X,cx-camX+ox,TANAH1-30+oy+R(Math.sin(t*5+i)),t,i);});
+    // avatar
+    let pose='lari',eks='senang',f=langkah(t,10)%4;
+    if(av.mode==='lompat'){pose='lompat';eks='yakin';}
+    if(t>=2.0){pose='diri';f=langkah(t,4)%2;eks='normal';}
+    if(t>=T_.kaget1){pose='kaget';eks='kaget';f=langkah(t,8)%2;}
+    if(t>=T_.ajak){pose='bawah';eks='yakin';}
+    if(t>=T_.retakTanah){pose='kaget';eks='kaget';}
+    if(t>=T_.jatuh){pose='jatuh';f=langkah(t,10)%2;}
+    if(pose==='lari'){for(let i=0;i<3;i++){const ph=((t*5)%1+i)/3,dx=-6-ph*14;kotak(X,av.x-camX+dx,av.y+oy-2-R(ph*5),ph<.5?2:1,ph<.5?2:1,ph<.6?P.krem:P.batu4);}}
+    avatar(X,av.x-camX+ox,av.y+oy,{pose,f,arah:av.arah,eks,t});
+    if(t>=T_.kaget1&&t<T_.ajak+.2){const b=langkah(t,8)%2;teksBesar(X,'!',av.x-camX+ox,av.y-58+oy-b,P.emas,16);}
+    // judul
+    const mx=(ZA.kiri+ZA.kanan)/2,jk=t<T_.jatuh?1:1-seg(t,T_.jatuh,T_.jatuh+.25);
+    if(jk>0){const turun=(a)=>R(-Math.max(0,1-E.back(seg(t,a,a+.3)))*30-(1-jk)*80);
+      if(t>.05)teksBesar(X,'GUNUNG API',mx,ZA.atas+26+turun(.05),P.krem,16);
+      if(t>.3)teksBesar(X,'KOK BISA',mx,ZA.atas+48+turun(.3),P.krem,16);
+      if(t>.6){const kd=t>1.9&&t<2.4&&langkah(t,8)%2;teksBesar(X,'MELETUS?',mx,ZA.atas+72+turun(.6),kd?P.emas:P.jingga,24,{warnaBayang:P.marun,bayang:3});}}
+    X.restore();gambarHUD(X,t);
+    wipe(X,seg(t,T_.wipeTutup,T_.kartu));
+    return;}
+  /* ---------------- KARTU LEVEL ---------------- */
+  if(t<T_.wipeBuka){kartuLevel(X,t,'LEVEL 1-2','Perut Bumi');return;}
+
+  /* ---------------- LEVEL 2: penampang gunung api ---------------- */
+  HUD.koin=4;HUD.skor=400+(t>T_.mendarat?100:0)+(t>T_.suhuPenuh?200:0)+(t>T_.dapurPenuh?1000:0)+(t>T_.duarr?R(5000*E.out(seg(t,T_.duarr,T_.duarr+1.2))/10)*10:0)+(t>T_.menang?2000:0);
+  let gaKuat=0;if(t>T_.retak)gaKuat=1;if(t>T_.duarr)gaKuat=3*(1-seg(t,T_.duarr,T_.duarr+1.6))+1;
+  const c0=kunciKam(t,KAM2),gt=getar(t,gaKuat);const cam={x:0,y:R(c0.y)};const ox=0;X.save();X.translate(gt.x,gt.y);
+  // dunia statis (langit menggelap setelah letusan: campur dengan dither)
+  X.drawImage(DUNIA,0,-DW.oy-cam.y);
+  const gel=seg(t,T_.duarr+.2,T_.duarr+3);if(gel>0&&cam.y<DW.tanah){const[bc,bx]=BUF;bx.clearRect(0,0,LW,LH);bx.globalCompositeOperation='source-over';bx.drawImage(POLA[Math.min(15,Math.floor(gel*.8*16))],0,0);
+    bx.globalCompositeOperation='source-in';bx.drawImage(DUNIAgelap,0,-DW.oy-cam.y);bx.globalCompositeOperation='source-over';X.drawImage(bc,0,0);}
+  // zona leleh + batu meleleh + bara
+  gambarLeleh(X,cam,t);gambarBatuLeleh(X,cam,t,T_.lelehMulai);
+  cahaya(X,cam,150,DW.leleh,170,70,.5,P.marun);
+  // magma naik (gumpalan ringan) → dapur
+  const isiDapur=clamp(.12+.88*E.io(seg(t,T_.ringan+.6,T_.dapurPenuh)));
+  if(t>T_.ringan-.2&&t<T_.dapurPenuh+.6){for(let i=0;i<5;i++){const a=T_.ringan+i*.7,k=E.io(seg(t,a,a+2.6));if(k<=0||k>=1)continue;const bx=120+i*20+R(4*Math.sin(t*2+i)),by=R(lerp(DW.leleh+10,DW.dapur.y+DW.dapur.ry-4,k));
+    const r=5+(i%2)*2;cahaya(X,cam,bx,by,r+8,r+8,.5,P.jingga);bulat(X,bx+ox,by-cam.y,r+1,P.ink);bulat(X,bx+ox,by-cam.y,r,P.merah);bulat(X,bx-1+ox,by-1-cam.y,r-2,P.jingga);bulat(X,bx-2+ox,by-2-cam.y,r*.35,P.emas);
+    if(t<T_.dapurPenuh-.4&&langkah(t,4)%2){const ay=by-cam.y-r-8;kotak(X,bx-1+ox,ay,3,1,P.emas);kotak(X,bx+ox,ay-1,1,1,P.emas);kotak(X,bx+ox,ay+1,1,4,P.emas);}}}
+  cahaya(X,cam,DW.dapur.x,DW.dapur.y,DW.dapur.rx+16,DW.dapur.ry+16,.45*isiDapur,P.marun);
+  const gas=seg(t,T_.gas,T_.gas+.8);gambarDapur(X,cam,t,isiDapur,gas);
+  // pipa magma
+  const muka=t<T_.naik?DW.pipa.bawah:lerp(DW.pipa.bawah,DW.pipa.atas+8,E.io(seg(t,T_.naik,T_.tekananMax)));
+  if(t>T_.naik){cahaya(X,cam,DW.cx,(muka+DW.pipa.bawah)/2,16,(DW.pipa.bawah-muka)/2+10,.45,P.marun);gambarPipa(X,cam,t,muka);}
+  // retakan + sumbat + letusan
+  if(t<T_.duarr){gambarSumbat(X,cam,t,t>T_.retak?1+seg(t,T_.retak,T_.duarr)*1.5:0);if(t>T_.retak)gambarRetak(X,cam,E.out(seg(t,T_.retak,T_.retak+1.7)),t);}
+  else{const k=t-T_.duarr;
+    SERPIH.forEach(s=>{const x=DW.cx+s.vx*k,y=DW.kawah+s.vy*k+260*k*k;if(y-cam.y<LH)kotak(X,x+ox,y-cam.y,s.s,s.s,s.col);});
+    // awan abu bergulung (di belakang semburan)
+    MODE_PL=true;for(let i=0;i<26;i++){const a=T_.duarr+.1+i*.13,kk=t-a;if(kk<0)continue;const r=R(Math.min(30,6+kk*10));const x=DW.cx+(hash(i*5.5)-.5)*(18+kk*22)+kk*6+Math.sin(kk+i)*4,y=DW.kawah-30-kk*30-(i%4)*7;
+      const sy=y-cam.y;if(sy+r<0)continue;kepul(X,x,sy,r,{gelap:i%3===0});}MODE_PL=false;plFlush(X);
+    // kolom semburan lava (tepi bergerigi diperbarui 15 fps)
+    const tt=langkah(t,15)/15,tinggi=R(175*E.out(seg(t,T_.duarr,T_.duarr+.45))*(.88+.12*Math.sin(tt*9)));
+    for(let y=0;y<tinggi;y++){const wy=DW.kawah+2-y,sy=wy-cam.y;if(sy<0)continue;const lb=R(6+y*.07+2.5*Math.sin(y*.27+tt*15)+(y>tinggi-14?(tinggi-y-14)*.4:0));if(lb<1)continue;
+      for(let x=-lb-1;x<=lb+1;x++){const d=Math.abs(x)/lb;pset(DW.cx+x,sy,d>1?P.ink:d<.3?(bay(x+DW.cx,wy)<.5?P.krem:P.emas):d<.65?P.jingga:(bay(x+DW.cx,wy)<.6?P.merah:P.marun));}}plFlush(X);
+    for(let i=0;i<9;i++){const ph=(tt*1.3+i/9)%1,x=DW.cx+(hash(i*3.3)-.5)*40*ph,y=DW.kawah-tinggi+8-ph*18+ph*ph*30;const r=3-ph*2;bulat(X,x,y-cam.y,r+1,P.ink);bulat(X,x,y-cam.y,r,ph<.5?P.emas:P.jingga);}
+    BOM.forEach(b=>{const kk=(k-b.t0*.3);if(kk<0)return;const kt=(kk%1.4);const x=DW.cx+b.vx*kt,y=DW.kawah-tinggi*.55+b.vy*kt+200*kt*kt;const sy=y-cam.y;if(sy>LH||sy<0)return;
+      kotak(X,x-1,sy-1,4,4,P.ink);kotak(X,x,sy,2,2,kt<.5?P.emas:P.jingga);kotak(X,x-R(b.vx*.02),sy+2,1,2,P.merah);});
+    // ledakan awal: cincin putus-putus + sinar
+    const bk=seg(t,T_.duarr,T_.duarr+.5);if(bk>0&&bk<1){const rr=10+bk*80;for(let i=0;i<40;i++){if(i%2)continue;const a2=i/40*PI*2;kotak(X,DW.cx+Math.cos(a2)*rr,DW.kawah-cam.y+Math.sin(a2)*rr*.8,2,2,bk<.5?P.emas:P.jingga);}
+      for(let i=0;i<10;i++){const a2=-PI/2+(i-4.5)*.3,r0=8+bk*30,r1=r0+18*(1-bk);garis(X,DW.cx+Math.cos(a2)*r0,DW.kawah-cam.y+Math.sin(a2)*r0,DW.cx+Math.cos(a2)*r1,DW.kawah-cam.y+Math.sin(a2)*r1,P.krem);}}
+    // aliran lava menuruni lereng (kiri & kanan)
+    const lk=E.out(seg(t,T_.lava,WAKTU.dur));[-1,1].forEach(s=>{const n=R(lk*150);for(let i=0;i<n;i++){const y=DW.kawah+i;const xl=s<0?lerengX(y)-1:lerengXk(y)+1;const sy=y-cam.y;
+      const tb=i>n-6?3:6,x0=R(xl)-(s<0?tb:0);kotak(X,x0-1,sy,tb+2,1,P.ink);X.fillStyle=i>n-4?P.merah:P.jingga;X.fillRect(x0,sy,tb,1);
+      if(tb>2){X.fillStyle=(i+langkah(t,8))%7<3?P.krem:P.emas;X.fillRect(x0+(s<0?tb-2:1),sy,1,1);}}
+      cahaya(X,cam,s<0?lerengX(DW.kawah+n/2):lerengXk(DW.kawah+n/2),DW.kawah+n/2,14,n/2+6,.35,P.jingga);});
+    cahaya(X,cam,DW.cx,DW.kawah-20,60,60,.4*(1-seg(t,T_.duarr,T_.duarr+2))+.15,P.emas);}
+  gambarBara(X,cam,t,DW.leleh,260,t<T_.naik?.9:.4);
+  // avatar
+  const av=posisi(JALUR2,t);let pose='diri',f=langkah(t,4)%2,eks='normal';
+  if(av.mode==='jatuh'){pose='jatuh';f=langkah(t,10)%2;eks='kaget';}
+  else if(av.mode==='lompat'){pose='lompat';eks='yakin';}
+  else if(av.mode==='lari'){pose='lari';f=langkah(t,12)%4;eks='kaget';}
+  else{if(t<T_.mendarat+.6)eks='kaget';else if(t<T_.ringan)eks=t>T_.suhu?'panas':'normal';else if(t<T_.naik)eks=t>T_.dapurLabel&&t<T_.dapurLabel+1?'kaget':'yakin';
+    else if(t>T_.duarr-.1&&t<T_.duarr+1.4){pose='kaget';eks='kaget';f=langkah(t,8)%2;}else if(t>T_.menang){pose='sorak';eks='senang';f=langkah(t,5)%2;}else if(t>T_.duarr)eks='senang';}
+  if(t>=T_.suhu&&t<T_.ringan&&av.mode==='diri'&&t>8.6&&t<9.6){pose='tunjuk';}
+  avatar(X,av.x+ox,av.y-cam.y,{pose,f,arah:t>T_.lompatTebing+.55?1:av.arah,eks,t});
+  if(av.mendarat>0)debu(X,av.x+ox,av.y-cam.y,t,av.mendarat);
+  if(t>T_.duarr-.05&&t<T_.duarr+1){const b=langkah(t,8)%2;teksBesar(X,'!',av.x+ox,av.y-cam.y-58-b,P.emas,16);}
+  // kilat jingga saat meletus (tidak putih)
+  if(t>T_.duarr&&t<T_.duarr+.35)dither(X,0,0,LW,LH,P.jingga,.4*(1-seg(t,T_.duarr,T_.duarr+.35)));
+  gambarTaji(X,cam);
+  X.restore();
+  // label
+  labelPx(X,t,'MAGMA',ZA.kiri+148,ZA.atas+70,170,DW.leleh+20-cam.y,T_.lelehMulai+1.0,T_.ringan);
+  labelPx(X,t,'BATU CAIR',ZA.kiri+140,ZA.atas+92,170,DW.leleh+20-cam.y,T_.lelehMulai+1.4,T_.ringan,P.krem);
+  labelPx(X,t,'DAPUR MAGMA',ZA.kiri+118,ZA.atas+34,DW.dapur.x-10,DW.dapur.y-8-cam.y,T_.dapurLabel,T_.soda-.1);
+  labelPx(X,t,'GELEMBUNG',DW.cx+4,Math.max(ZA.atas+64,R(muka-cam.y-40)),DW.cx+3,R(muka+22-cam.y),T_.gelembung,T_.retak-.2);
+  labelPx(X,t,'LAVA',ZA.kiri+178,ZA.atas+150,R(lerengXk(DW.kawah+70)+2),DW.kawah+70-cam.y,T_.labelLava,99);
+  // HUD & UI
+  gambarHUD(X,t);
+  if(t>T_.suhu&&t<T_.ringan+1){const k=seg(t,T_.suhu,T_.suhuPenuh);termometer(X,ZA.kiri,ZA.atas+18,R(1200*E.out(k)/50)*50,1200,t);}
+  if(t>T_.soda-.35&&t<T_.naik+.15)jendelaItem(X,ZA.kanan-62,ZA.atas+20,t,'SODA');
+  if(t>T_.tekanan&&t<T_.duarr){const k=seg(t,T_.tekanan-.3,T_.tekananMax);barTekanan(X,ZA.kiri,ZA.atas+18,k,t);}
+  pita(X,t,T_.naik+.2,T_.naik+1.6,'1-3 PIPA MAGMA');
+  pita(X,t,T_.retak,T_.duarr,'BOS: LETUSAN!',P.merah);
+  if(t>T_.duarr&&t<T_.duarr+1.5){const g=getar(t,2);teksBesar(X,'DUARR!',(ZA.kiri+ZA.kanan)/2+g.x,ZA.atas+30+g.y,langkah(t,10)%2?P.emas:P.jingga,24,{warnaBayang:P.marun,bayang:3});}
+  if(t>T_.menang){const k=E.back(seg(t,T_.menang,T_.menang+.4));teksBesar(X,'LEVEL CLEAR!',(ZA.kiri+ZA.kanan)/2,ZA.atas+18+R((1-k)*-40),P.emas,16);
+    for(let i=0;i<3;i++){const on=t>T_.menang+.3+i*.25;const sx=(ZA.kiri+ZA.kanan)/2-24+i*16;bintang(X,sx,ZA.atas+40-(i===1?4:0),on);}}
+  // wipe buka dari kartu
+  wipe(X,1-seg(t,T_.wipeBuka,T_.wipeBuka+.45));
+}
+function bintang(c,x,y,on){const s=['...#...','...#...','#######','.#####.','..###..','.##.##.','##...##'];s.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='#')kotak(c,x+i-3,y+j,1,1,on?P.emas:P.batu2);}));if(on)kotak(c,x-1,y+3,1,1,P.krem);}
+/* pola dither 16 tingkat (untuk mencampur dua lapis dunia) */
+const POLA=Array.from({length:16},(_,n)=>{const[c,x]=kan(LW,LH);lukis(x,LW,LH,(xx,y)=>bay(xx,y)<(n+1)/16?P.ink:null);return c;});
+const BUF=kan(LW,LH);
+/* rekap akhir di kotak dialog */
+function rekap(c,t){if(t<T_.akhirDialog)return;const x=DLG.x,y=DLG.y,w=DLG.w,h=DLG.h;kotakUI(c,x,y,w,h);
+  kotakUI(c,x+4,y-10,lebar('HASIL',8,F.besar)+12,13,P.marun,P.emas);tulis(c,'HASIL',x+10,y-7,P.emas,8,F.besar,{tepi:false});
+  const baris=[[['Magma',P.jingga],['>',P.krem],['Gas',P.krem],['>',P.krem],['Tekanan',P.emas]],[['>',P.krem],['Retak',P.krem],['>',P.krem],['LETUS!',P.merah]]];let n=0;
+  baris.forEach((b,j)=>{let xx=x+DLG.pad+4;b.forEach(([s,col])=>{const tt=T_.akhirDialog+.1+(n++)*.12;if(t>tt)tulis(c,s,xx,y+DLG.pad+j*DLG.tinggiBaris,col,16,F.teks,{tepi:false,bayang:1});xx+=lebar(s,16,F.teks)+6;});});}
+
+const SCENE={
+  dur:WAKTU.dur,
+  kata:(window.KATA&&window.KATA.length)?window.KATA:KATA_CONTOH,
+  sub:{gaya:'mati'},
+  audio:{vo:[],sfx:[],music:null},   /* isi setelah VO jadi: vo:[{src:'assets/audio/vo1.mp3',at:.35,teks:'…'}], sfx (maks 3, vol .18–.22), music:{src,vol:.2} */
+  frame(t){X.setTransform(1,0,0,1,0,0);kotak(X,0,0,LW,LH,P.ink);frame(t);const k=SCENE.kata;gambarDialog(X,t,k,T_.akhirDialog);rekap(X,t);
+}
+};
